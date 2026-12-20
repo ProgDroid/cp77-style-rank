@@ -411,6 +411,22 @@ function tests.civilians_still_cost_the_same()
     near(game.mod.styleRankPercentage, 27.5)
 end
 
+function tests.a_shotgun_blast_on_a_civilian_costs_once()
+    local game = frozen(0)
+    for _ = 1, 8 do land(game, crowd(), attack(HERO, GUN)) end
+    near(game.mod.styleRankPercentage, 35)
+    game.events.onUpdate(0.5)
+    land(game, crowd(), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 27.5)
+end
+
+function tests.civilian_and_enemy_in_one_blast()
+    local game = frozen(0)
+    land(game, crowd(), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 71)
+end
+
 function tests.fall_damage_shakes()
     local game = fight()
     land(game, entity(HERO), attack(HERO, PRESSURE_WAVE))

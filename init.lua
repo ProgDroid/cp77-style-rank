@@ -21,7 +21,8 @@ local drainPerSecond = { 1, 12 }
 local preciseFactor = 1.5
 
 -- Seconds. A hit sooner than this after the last one pays in proportion, so that holding
--- the trigger is worth about one hit a second. Being hit costs once in this time.
+-- the trigger is worth about one hit a second; hits on civilians cost the same way, so that
+-- a shotgun blast costs once. Being hit costs once in this time.
 local fullHitInterval = 1
 local hurtInterval = 1
 
@@ -133,6 +134,7 @@ local StylishCombat = {
     sinceEarned = math.huge,
     sinceHit = math.huge,
     sinceHurt = math.huge,
+    sinceCivilianHit = math.huge,
     lastHitPay = 0,
     lastHitPrecise = false,
     downed = {},
@@ -462,7 +464,9 @@ function StylishCombat:dealtDamage(factor, precise)
 end
 
 function StylishCombat:hitNPC()
-    self:reduceStyle(atRank(civilianCost, self.styleRank.rank))
+    local share = math.min(1, self.sinceCivilianHit / fullHitInterval)
+    self.sinceCivilianHit = 0
+    self:reduceStyle(atRank(civilianCost, self.styleRank.rank) * share)
 end
 
 function StylishCombat:baseIncrease()
@@ -547,6 +551,7 @@ function StylishCombat:passTime(delta)
     self.sinceEarned = self.sinceEarned + delta
     self.sinceHit = self.sinceHit + delta
     self.sinceHurt = self.sinceHurt + delta
+    self.sinceCivilianHit = self.sinceCivilianHit + delta
 end
 
 function StylishCombat:forgetOldStyle()
