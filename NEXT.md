@@ -48,6 +48,8 @@ the scanner it keeps draining.
   are leftovers that do nothing. `trace.log` in the mod's folder can go too.
 - Your 2024 mods are still set aside in the game folder, with their own copy of CPStyling, which the old
   version of this mod there uses.
+- A full screenshot is the quickest way to report something about the look. The meter can now be drawn over
+  it without starting the game.
 - The planned work is in Beads: `bd ready` shows what can start now.
 
 ## Known rough edges
