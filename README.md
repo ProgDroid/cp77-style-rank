@@ -61,6 +61,9 @@ uv run --no-project --with lupa==2.9 python tests/run.py
 They run the mod on LuaJIT with the game stubbed, so they check its own logic,
 not how the game behaves. The command needs [uv](https://docs.astral.sh/uv/).
 
+`tools/draw_meter.py` draws the meter as a picture, over a screenshot of the game if
+you give it one. Its first lines show how to run it.
+
 ### Linting
 
 ```sh

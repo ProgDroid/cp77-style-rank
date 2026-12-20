@@ -26,3 +26,9 @@ hand, so it plays the same.
   game. Check the process start time: after a mod reload without a restart, the bar
   once failed to return from the scanner, cause unknown.
 - Afterwards put the normal `init.lua` back.
+- To measure the game's interface, a separate throwaway mod is better than a copy: show
+  the numbers on screen and draw a line at your best guess. One screenshot then gives
+  the reading and the error together. It placed the quest text in one try.
+- Do not turn a flag into a story. Every traced fight opened on a `crowd=true` target,
+  and I told the owner they had shot a civilian. It was a cop: patrol cops are crowd too.
+  Say what the flag says, and ask what they shot.

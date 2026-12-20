@@ -45,13 +45,17 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **`OnHit` fires before damage is worked out.** Headshot, critical and kill
   flags are not set yet. Read them with
   `ObserveAfter("ScriptedPuppet", "DamagePipelineFinalized", ...)`.
+- **`IsCrowd()` does not mean civilian.** Cops on patrol are part of the crowd too.
+  Shooting them costs style on purpose (the owner's decision, 2026-12-20).
+- **Script fields lose their `m_` prefix in CET:** `m_questTrackerContainer` in the
+  decompiled scripts is `questTrackerContainer` in Lua.
 - **Look game APIs up in the decompiled scripts**
   (`CDPR-Modding-Documentation/Cyberpunk-Scripts`), not only in the native RTTI
   headers, which leave out everything the scripts declare.
 
 ## Compatibility status
 
-The mod had its first run on game patch 2.51 on 2026-12-20: one session, no errors.
+The mod first ran on game patch 2.51 on 2026-12-20: a few short sessions, no errors.
 Bosses, ricochets and balance are unchecked there, so **do not describe it as fully
 working on 2.x**. Findings and open questions are in `docs/compatibility-2x.md`.
 

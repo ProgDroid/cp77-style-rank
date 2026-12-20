@@ -47,7 +47,7 @@ Three short runs: the prologue, then a level 60 save twice. Script facts come fr
 [decompiled game scripts](https://github.com/CDPR-Modding-Documentation/Cyberpunk-Scripts).
 
 - **Hits on NPCs do reach the hook.** Two shots by V arrived with
-  `selfIsPlayer false`: a civilian (`IsCrowd` true) and a gang member
+  `selfIsPlayer false`: someone in the crowd (`IsCrowd` true) and a gang member
   (`IsHostile` true, rarity `Normal`). The design holds.
 - **`OnHit` fires before damage is worked out.** It only queues the hit, so the
   headshot, critical and kill flags are not set yet. They are set by the time
@@ -139,7 +139,7 @@ Run the probe; it prints each of these and collects the distinct values.
       of the rest is moot if it fails.**
 - [x] `self:IsBoss()` — still exists; not yet seen returning true.
 - [x] `self:IsIncapacitated()` — gates the execution bonus.
-- [x] `self:IsCrowd()` / `self:IsVendor()` — civilian punishment.
+- [x] `self:IsCrowd()` / `self:IsVendor()` — civilian punishment. Patrol cops count as crowd.
 - [x] `self:IsHostile()` — surprise bonus.
 
 ### `PlayerPuppet::OnHealthUpdateEvent`
