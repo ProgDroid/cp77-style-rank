@@ -701,6 +701,30 @@ function tests.credit_for_a_takedown_is_logged()
     has(logged(game, "reward")[2], "byV=false")
 end
 
+-- Some of what the scoring reads is only known from the game's scripts, not from CET.
+function tests.an_unknown_game_call_does_not_stop_scoring()
+    local game = frozen(0, 10)
+    local event = attack(HERO, GUN)
+    event.attackData.WasBlocked = function() error("no such method") end
+    local hasFlag = event.attackData.HasFlag
+    event.attackData.HasFlag = function(self, flag)
+        if flag == "BreachHit" then error("no such member") end
+        return hasFlag(self, flag)
+    end
+    land(game, entity(GANGER), event)
+    near(game.mod.styleRankPercentage, 46)
+    wait(game, 1.1)
+    has(logged(game, "hit")[1], "breach=?", "stopped=?", "headshot=false")
+end
+
+function tests.an_unknown_block_still_costs()
+    local game = frozen(0)
+    local event = attack(GANGER, GUN)
+    event.attackData.WasBlocked = function() error("no such method") end
+    land(game, entity(HERO), event)
+    near(game.mod.styleRankPercentage, 45)
+end
+
 function tests.a_broken_log_does_not_stop_scoring()
     local game = frozen(0, 10)
     io.open = function() return nil, "no access" end

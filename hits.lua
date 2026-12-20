@@ -4,6 +4,16 @@
 
 local Hits = {}
 
+-- What a call not yet seen working in CET gives when it fails: the hit still scores, and
+-- the log shows the gap. Scoring only acts on true.
+Hits.unknown = "?"
+
+local function unseen(call)
+    local ok, answer = pcall(call)
+    if ok then return answer end
+    return Hits.unknown
+end
+
 -- What happened between V and target, or nil when V has no part in it or it is unreadable.
 function Hits.read(target, event)
     local data = target ~= nil and event ~= nil and event.attackData or nil
@@ -21,8 +31,8 @@ function Hits.read(target, event)
 
     local attackType = data:GetAttackType()
     local headshot = data:HasFlag(hitFlag.Headshot)
-    local breach = data:HasFlag(hitFlag.BreachHit) -- a vulnerable spot the game highlights
-    local weakspot = data:HasFlag(hitFlag.WeakspotHit)
+    local breach = unseen(function() return data:HasFlag(hitFlag.BreachHit) end) -- highlighted spots
+    local weakspot = unseen(function() return data:HasFlag(hitFlag.WeakspotHit) end)
 
     return {
         type = attackType,
@@ -31,11 +41,11 @@ function Hits.read(target, event)
         onV = onV,
         noDamage = data:HasFlag(hitFlag.DealNoDamage),
         -- The game does not flag these as harmless, it only takes their damage away.
-        stopped = data:WasBlocked() or data:WasDeflectedAny(),
+        stopped = unseen(function() return data:WasBlocked() or data:WasDeflectedAny() end),
         headshot = headshot,
         breach = breach,
         weakspot = weakspot,
-        precise = headshot or breach or weakspot,
+        precise = headshot or breach == true or weakspot == true,
         killingBlow = data:HasFlag(hitFlag.WasKillingBlow)
     }
 end

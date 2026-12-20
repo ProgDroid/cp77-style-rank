@@ -371,7 +371,7 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
 end
 
 function StylishCombat:scoreHitOnV(hit)
-    if hit.stopped then
+    if hit.stopped == true then
         return
     end
 
