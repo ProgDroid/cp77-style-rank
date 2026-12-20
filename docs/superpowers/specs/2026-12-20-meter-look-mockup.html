@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Style meter looks</title>
+<meta name="claude:search" content="Animated mockup of a combat style meter for Cyberpunk 2077. One big rank letter from D to SSS fills from the bottom, slams in on a rank up and tears into red and cyan ghosts on hits. Pick a rank, land a hit, take a hit or let a fight play, large and to scale on an ultrawide screen. Yellow page with dark game scenes. A HUD design prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans:wght@400&display=swap">
+<style>
+:root{color-scheme:light;--y:#fcee0a;--k:#0d0d10;--c:#00d5e0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--y);color:var(--k);font:500 16px/1.5 "Chakra Petch",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1280px;margin:auto;padding:24px max(16px,3vw)}
+header{padding-bottom:0}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px}
+h2{font-size:24px;line-height:1.15;margin:0}
+p{margin:6px 0;max-width:68ch}
+.bar{position:sticky;top:0;z-index:2;background:var(--y);border-bottom:3px solid var(--k)}
+.bar div{max-width:1280px;margin:auto;padding:10px max(16px,3vw);display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px "Chakra Petch",system-ui,sans-serif;min-height:44px;min-width:44px;padding:0 14px;background:transparent;color:var(--k);border:2px solid var(--k);cursor:pointer}
+button[aria-pressed=true]{background:var(--k);color:var(--y)}
+button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.gap{margin-left:auto}
+canvas{display:block;width:100%;background:var(--k)}
+#screen{margin-top:32px}
+footer{border-top:3px solid var(--k);margin-top:16px}
+</style></head><body>
+<header><h1>The style meter's new look</h1>
+<p>The letter is the meter: it fills from the bottom and slams in when you rank up. Red and cyan ghosts tear it apart only when you land a hit or rank up. The fight is made up.</p></header>
+<div class="bar"><div id="ctl"></div></div>
+<main>
+<canvas id="c0"></canvas>
+<section id="screen"><h2 id="st">To scale on your screen</h2><p>A 3440 by 1440 screen, with the meter about where it sits today. Use Daylight to check it against a bright scene.</p><canvas id="big"></canvas></section>
+</main>
+<script>
+{
+const G={
+D:[[[0,0],[72,0],[100,28],[100,112],[72,140],[0,140]],[[28,28],[60,28],[72,40],[72,100],[60,112],[28,112]]],
+C:[[[28,0],[100,0],[90,28],[40,28],[28,40],[28,100],[40,112],[90,112],[100,140],[28,140],[0,112],[0,28]]],
+B:[[[0,0],[70,0],[94,24],[94,54],[80,70],[100,88],[100,112],[72,140],[0,140]],[[28,28],[58,28],[66,36],[66,50],[58,57],[28,57]],[[28,83],[62,83],[72,92],[72,103],[62,112],[28,112]]],
+A:[[[34,0],[66,0],[100,140],[71,140],[64,110],[36,110],[29,140],[0,140]],[[46,44],[54,44],[62,84],[38,84]]],
+S:[[[28,0],[100,0],[90,28],[40,28],[28,40],[28,48],[38,56],[76,56],[100,80],[100,112],[72,140],[0,140],[10,112],[60,112],[72,100],[72,92],[62,84],[24,84],[0,60],[0,28]]]};
+const R=['D','C','B','A','S','SS','SSS'];
+const T=['Dull','Competent','Badass','Amazing','Super',"Shmoovin'","SMOKIN' SEXY STYLE"];
+const COL=['#8494aa','#3fb0a8','#5ef6ff','#ff4a45','#ffd740','#ffe340','#fffc40'];
+const K='#0d0d10';
+const $=i=>document.getElementById(i);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const s={rank:3,fill:55,show:55,pop:0,hit:0,hurt:0,auto:!still,day:false};
+let now=0,next=1;
+
+const wide=n=>100+88*(n-1)+25;
+// Each letter on its own path, slanted to the right.
+function letters(g,str,x,y,k,paint){
+  [...str].forEach((ch,i)=>{g.beginPath();
+    for(const loop of G[ch]){loop.forEach(([a,b],j)=>{const px=x+(i*88+a+(140-b)*.18)*k,py=y+b*k;j?g.lineTo(px,py):g.moveTo(px,py)});g.closePath()}
+    paint()});
+}
+function quad(g,x,y,w,h,sl,c,a=1){g.globalAlpha=a;g.fillStyle=c;g.beginPath();g.moveTo(x+sl,y);g.lineTo(x+w+sl,y);g.lineTo(x+w,y+h);g.lineTo(x,y+h);g.fill();g.globalAlpha=1}
+function clip(g,x,y,w,h,f){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();f();g.restore()}
+function word(g,t,x,y,size,c,al='center'){g.font=`400 ${size}px "Noto Sans",sans-serif`;g.textAlign=al;g.textBaseline='alphabetic';g.fillStyle=c;g.fillText(t,x,y)}
+const rnd=n=>{const v=Math.sin(n*127.1)*43758.5;return v-Math.floor(v)};
+
+// Draws in a box of 400 by 240. Everything here has a match in CET's ImGui:
+// filled shapes, lines, text, transparency and upright clip rectangles.
+function meter(g){const str=R[s.rank],c=COL[s.rank],base=[1.15,1.15,1.15,1.15,1.15,1.1,1][s.rank],k=base*(1+s.pop**3*.9+s.hit*.04);
+  const w=wide(str.length)*k,h=140*k,x=200-w/2+s.hurt*6*Math.sin(now*70),y=98-h/2,top=y+h*(1-s.show/100);
+  if(s.pop>0)for(let i=0;i<7;i++){const a=s.pop;quad(g,-10+rnd(i+1)*60-(1-a)*80,22+i*24,400*a*(.4+rnd(i+9)*.6)+40,3+rnd(i+4)*6,8,c,a*.7)}
+  g.lineJoin='miter';
+  const body=dx=>{
+    letters(g,str,x+dx,y,k,()=>{g.strokeStyle=K;g.lineWidth=12*k;g.stroke();g.fillStyle='#23252c';g.fill('evenodd')});
+    clip(g,-300,top,1000,600,()=>letters(g,str,x+dx,y,k,()=>{g.strokeStyle=K;g.lineWidth=12*k;g.stroke();g.fillStyle=c;g.fill('evenodd')}));
+    clip(g,-300,top,1000,4,()=>letters(g,str,x+dx,y,k,()=>{g.fillStyle='#fff';g.fill('evenodd')}));
+    letters(g,str,x+dx,y,k,()=>{g.strokeStyle=c;g.lineWidth=2;g.stroke();const f=Math.max(s.pop>.55?s.pop:0,s.hit>.6?s.hit*.35:0);if(f){g.globalAlpha=f;g.fillStyle='#fff';g.fill('evenodd');g.globalAlpha=1}})};
+  const fx=Math.max(s.hit*.45,s.pop);
+  if(fx<.03)body(0);
+  else{const gh=(8+fx*14),n=9,bh=(h+24)/n;
+    for(let i=0;i<n;i++){const dx=(rnd(i*3.3+Math.floor(now*24))-.5)*fx*70;
+      clip(g,-300,y-12+i*bh,1000,bh+.5,()=>{
+        for(const[d,col]of[[-gh,'#ff2a4a'],[gh,'#00e5ff']])letters(g,str,x+dx+d,y,k,()=>{g.globalAlpha=Math.min(.9,fx*2);g.fillStyle=col;g.fill('evenodd');g.globalAlpha=1});
+        body(dx)})}}
+  const j=fx*9;if(fx>=.03){word(g,T[s.rank],200-j,217,28,'#ff2a4a');word(g,T[s.rank],200+j,217,28,'#00e5ff')}else word(g,T[s.rank],202,219,28,K);
+  word(g,T[s.rank],200,217,28,'#fff')}
+
+function scene(g,w,h,ultra){
+  const d=s.day,sky=g.createLinearGradient(0,0,0,h);
+  (d?['#8fb9cf','#f2dfc0']:['#12142a','#53304f']).forEach((c,i)=>sky.addColorStop(i,c));g.fillStyle=sky;g.fillRect(0,0,w,h);
+  const n=ultra?26:9;
+  for(let L=0;L<3;L++){g.fillStyle=(d?['#b3b9b8','#8f9596','#6c7072']:['#33274a','#221c37','#141325'])[L];
+   for(let i=0;i<n;i++){const bw=w/n*1.15,bh=h*(.72-L*.17)*(.55+rnd(i+L*40)*.55);g.fillRect(i*w/n,h-bh,bw,bh)}
+  }
+  if(!d)for(let i=0;i<n*7;i++){g.globalAlpha=.5;g.fillStyle=['#ffcf70','#64e0e8','#ff5e8a'][i%3];g.fillRect(rnd(i+70)*w,h*(.45+rnd(i+200)*.5),w/n*.1,h*.012)}
+  g.globalAlpha=1}
+
+function paint(id,ar,f){const c=$(id),cw=c.clientWidth,dp=Math.min(devicePixelRatio||1,2),W=Math.round(cw*dp),H=Math.round(cw*dp/ar);
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);f(g,W,H)}
+function draw(){
+  paint('c0',2.2,(g,W,H)=>{scene(g,W,H,true);const z=H/260;g.setTransform(z,0,0,z,W/2-200*z,H*.04);meter(g)});
+  paint('big',43/18,(g,W,H)=>{scene(g,W,H,true);const z=W/3440*1.35;g.setTransform(z,0,0,z,W-z*400-W*.02,H*.36);meter(g)})}
+
+function rank(r){const up=r>s.rank;s.rank=r;if(up)s.pop=1}
+function hit(a=21){if(s.hit<.3)s.hit=1;s.fill+=a;if(s.fill>100){if(s.rank<6){s.fill-=100;rank(s.rank+1);s.show=0}else s.fill=100}}
+function hurt(a=14){s.hurt=1;s.fill-=a;if(s.fill<0){if(s.rank>0){s.fill+=100;rank(s.rank-1);s.show=100}else s.fill=0}}
+
+$('ctl').innerHTML=R.map((r,i)=>`<button id="r${i}">${r}</button>`).join('')+'<button id="hit" class="gap">Land a hit</button><button id="hurt">Take a hit</button><button id="auto">Play a fight</button><button id="day">Daylight</button>';
+function sync(){R.forEach((_,i)=>$('r'+i).setAttribute('aria-pressed',s.rank===i));$('auto').setAttribute('aria-pressed',s.auto);$('day').setAttribute('aria-pressed',s.day);}
+R.forEach((_,i)=>$('r'+i).onclick=()=>{s.auto=false;s.rank=i;s.pop=1;s.fill=60;s.show=0});
+$('hit').onclick=()=>{s.auto=false;hit()};$('hurt').onclick=()=>{s.auto=false;hurt()};
+$('auto').onclick=()=>{s.auto=!s.auto};$('day').onclick=()=>{s.day=!s.day};
+
+let last=performance.now();
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;now+=dt;
+  if(s.auto){s.fill=Math.max(0,s.fill-dt*4);if(now>next){if(s.rank===6&&s.fill>92){s.rank=0;s.fill=20}else Math.random()<.14?hurt():hit(17+Math.random()*12);next=now+.35+Math.random()*.6}}
+  s.show+=(s.fill-s.show)*Math.min(1,dt*10);
+  if(still)s.pop=s.hit=s.hurt=0;else{s.pop=Math.max(0,s.pop-dt*2.6);s.hit=Math.max(0,s.hit-dt*5);s.hurt=Math.max(0,s.hurt-dt*4)}
+  draw();sync();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script></body></html>
