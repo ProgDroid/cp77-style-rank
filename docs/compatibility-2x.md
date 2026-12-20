@@ -147,6 +147,10 @@ has not changed materially since December 2023.
 
 - [x] Meter hides in menus, inventory and map. Loading was not looked at on its own.
 - [x] Meter hides in the scanner and comes back.
+- [ ] **Scanner to quickhack switch.** From reading, not seen in game: 2.x swaps the two
+      with `SwapGameContext`, which the kit does not observe, and the swap branch of its
+      `updateContext` cannot be reached. The kit may then report the default state while
+      the quickhack panel is open, so the meter could show there. The fix is upstream.
 - [x] **Fast travel** worked without errors. The previously vendored copy carried three local
       workarounds on the `FastTravelSystem` observers that upstream does not
       have. Those are now gone. If fast travel throws in the CET console, that
