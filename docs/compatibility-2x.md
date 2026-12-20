@@ -161,6 +161,24 @@ Run the probe; it prints each of these and collects the distinct values.
       filtered out, or regen ticks may exceed 1 and get punished. The probe
       prints raw values; pick the threshold from those.
 - [ ] `entEntity.GetEntityID(self).hash` comparison against the player.
+- Since 2026-12-20 a rise in health costs nothing and is only logged (`health`): it cannot say who
+  healed. See the next section.
+
+### Heals the player triggers, added 2026-12-20
+
+- [ ] `Observe('ItemActionsHelper', 'UseHealCharge', ...)` fires when V uses a healing item. It is
+      a scripted static function observed by its short name; CET's patch notes say a scripted
+      static "should" be named in full. If `hits.log` shows `health` lines and no `heal` line after
+      using an item, try the full name, and until then heals cost nothing.
+- [ ] `UseConsumableEffector.ActionOn` / `RepeatedAction` (`autoheal` in the log): which automatic
+      heals go through it. Logged only.
+
+### Repetition, added 2026-12-20
+
+- [ ] `attackData:GetWeapon()` and `weapon:GetItemID()` with `ItemID.GetTDBID`: the log's `weapon=`
+      field should read `item:<hash>:<length>`, the same for every hit with one gun, also after
+      holstering it and drawing it again. `entity:` means the item could not be read; no field means
+      no weapon (grenades are expected to show none).
 
 ### `PlayerPuppet::OnCombatStateChanged`
 
@@ -231,8 +249,8 @@ design — killing Trash should not pay like killing MaxTac.
 
 ### Repetition — `gamedataHitPrereqConditionType.ConsecutiveHits`
 
-`repetitionModifier` is initialised to `1` and never updated, so attack spam is
-not penalised. The game's own hit-prerequisite system has a `ConsecutiveHits`
+Done another way on 2026-12-20: the mod counts hits per weapon itself (see
+`docs/superpowers/specs/2026-12-20-civilians-heals-repetition-design.md`). The game's own hit-prerequisite system has a `ConsecutiveHits`
 condition, which suggests tracking consecutive same-weapon or same-attack-type
 hits is an idiom the engine already supports.
 
@@ -289,5 +307,5 @@ Known doubts:
 
 The balance was retuned for 2.x on 2026-12-20, from two traced fights and simulations, not from
 play. All the amounts sit together at the top of `init.lua`. Expect to revisit them after the first
-session with the log, and together with repetition (cp77stylerank-4n4), which will press on the same
-spraying as the rapid-hit rule.
+session with the log. Repetition is in since 2026-12-20 (8 full hits per weapon, then 5% less each,
+down to 70%), simulated together with the rapid-hit rule; tune the two together.
