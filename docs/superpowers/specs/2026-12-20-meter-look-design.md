@@ -30,6 +30,8 @@ big, dramatic rank and a Cyberpunk 2077 feel.
 - Size follows screen height only, so the letter keeps its shape on 16:9 and on ultrawide. It ends at
   the minimap's right edge, between the quest text and the button hints. A slam grows leftwards from
   there. (Changed on 2026-12-20, after the first look in game: it covered the quest text.)
+- Quest text varies per quest. When it is long the meter slides down, and when it is too long for that the
+  meter moves to the left of it. (Added on 2026-12-20.)
 - When the meter hides or resets, running effects are dropped.
 
 ## Not changing

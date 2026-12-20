@@ -10,7 +10,7 @@ local GUN, PRESSURE_WAVE = 3, 8
 
 -- A fresh copy of the mod, already past onInit.
 local function loadMod()
-    local game = { events = {}, hooks = {}, warnings = {}, messages = {} }
+    local game = { events = {}, hooks = {}, warnings = {}, messages = {}, printed = {} }
 
     package.loaded["cet-kit/GameHUD"] = {
         Initialize = function() end,
@@ -21,6 +21,7 @@ local function loadMod()
         Observe = function(callback) game.ui = callback end,
         IsScanner = function() return false end,
     }
+    package.loaded["quest_tracker"] = nil
     registerForEvent = function(name, callback) game.events[name] = callback end
     Observe = function(_, name, callback) game.hooks[name] = callback end
     ObserveAfter = Observe
@@ -30,6 +31,8 @@ local function loadMod()
     entEntity = { GetEntityID = function(entity) return { hash = entity.kind } end }
     Game = { GetPlayer = function() return { kind = HERO } end }
     GetDisplayResolution = function() return 3440, 1440 end
+    inkWidgetRef = { Get = function(ref) return ref.widget end }
+    print = function(text) table.insert(game.printed, text) end
     ImGui, game.drawn = stub.new()
     ImGuiWindowFlags, ImGuiCond = stub.windowFlags, stub.cond
 
@@ -177,6 +180,46 @@ function tests.opening_on_a_civilian_earns_nothing()
     game.hooks.OnHit(civilian, attack(HERO, GUN))
     game.hooks.OnCombatStateChanged(nil, 1)
     assert(game.mod:isDisplaying() and game.mod.styleRankPercentage == 0)
+end
+
+-- The game's quest tracker, whose panel is this high in the game's own units.
+local function tracker(height)
+    local panel = { GetDesiredSize = function() return { X = 650, Y = height } end }
+    return { questTrackerContainer = { widget = { parentWidget = panel } } }
+end
+
+local function titleAt(game)
+    game.events.onDraw()
+    local shapes = game.drawn.shapes
+    return shapes[#shapes].points[1][2]
+end
+
+function tests.meter_follows_the_quest_text()
+    local game = fight()
+    local usual = titleAt(game)
+    game.hooks.OnInitialize(tracker(274)) -- two lines, as measured in game
+    near(titleAt(game), usual)
+    game.hooks.OnInitialize(tracker(480))
+    assert(titleAt(game) > usual + 20, "stayed put under a long quest text")
+    game.hooks.OnUninitialize()
+    near(titleAt(game), usual)
+end
+
+-- After reloading the mods the tracker exists already and is not set up again.
+function tests.finds_the_quest_text_after_a_reload()
+    local game = fight()
+    local usual = titleAt(game)
+    game.hooks.OnMenuUpdate(tracker(480))
+    assert(titleAt(game) > usual + 20)
+end
+
+function tests.unreadable_quest_text_is_reported_once()
+    local game = fight()
+    local usual = titleAt(game)
+    game.hooks.OnInitialize({})
+    near(titleAt(game), usual)
+    near(titleAt(game), usual)
+    assert(#game.printed == 1, #game.printed .. " messages in the console")
 end
 
 function tests.combat_end_resets()

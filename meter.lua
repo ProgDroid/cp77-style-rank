@@ -212,6 +212,11 @@ local letterCentre = 98
 -- the quest text above and the button hints below.
 local rightMargin = 0.07
 local boxTop = 0.489
+
+-- Long quest text pushes the meter down, but no further than this, where it would reach
+-- the button hints. Past that it moves to the left of the quest text.
+local lowestBoxTop = 0.524
+local besideMargin = 0.385
 local outlineWidth = 6
 local titleTop, titleSize = 187, 38
 local sliceCount = 9
@@ -316,9 +321,14 @@ local function widthOf(rank)
     return letterAdvance * (#letters - 1) + shapes[letters:sub(-1)].reach
 end
 
-local function box(screenWidth, screenHeight)
+-- `questBottom` is where the quest text ends, as a share of screen height, if known.
+local function box(screenWidth, screenHeight, questBottom)
     local unit = screenHeight / 1440 * 1.35
-    return screenWidth - rightMargin * screenHeight - boxWidth * unit, boxTop * screenHeight, unit
+    local margin, top = rightMargin, math.max(boxTop, questBottom or 0)
+    if top > lowestBoxTop then
+        margin, top = besideMargin, boxTop
+    end
+    return screenWidth - margin * screenHeight - boxWidth * unit, top * screenHeight, unit
 end
 
 -- Where letters of this size sit: their left and top in pixels. The right edge stays
@@ -480,10 +490,11 @@ function Meter:drawTitle(list, title, left, top, unit)
     ImGui.ImDrawListAddText(list, size, x, y, tint(white), title)
 end
 
--- Draws the whole meter; call it from onDraw. `rank` runs from 0 to 6.
-function Meter:draw(rank, title)
+-- Draws the whole meter; call it from onDraw. `rank` runs from 0 to 6, and
+-- `questBottom` is as for `box`.
+function Meter:draw(rank, title, questBottom)
     local screenWidth, screenHeight = GetDisplayResolution()
-    local left, top, unit = box(screenWidth, screenHeight)
+    local left, top, unit = box(screenWidth, screenHeight, questBottom)
 
     ImGui.SetNextWindowPos(left, top, ImGuiCond.Always)
     ImGui.SetNextWindowSize(boxWidth * unit, boxHeight * unit, ImGuiCond.Always)

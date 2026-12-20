@@ -107,6 +107,24 @@ Both were then confirmed in a traced run the same day, after a game restart:
   Enemy hits cost 12 each and arrived in bursts, up to five in one second, against
   21 per hit by V. Worth knowing for the retune.
 
+### The quest text, 2026-12-20, game 2.51, CET 1.39.2, at 3440x1440
+
+Measured with a throwaway mod and two screenshots, for `quest_tracker.lua`:
+
+- In CET the fields of `QuestTrackerGameController` have no `m_` prefix:
+  `questTrackerContainer`, `QuestTitle`, `ObjectiveContainer`, `TrackedMappinContainer`.
+- `GetDesiredSize()` works on its widgets. The interface is laid out 3840 by 2160, at
+  scale 1, and fits the screen by height.
+- The container was 219 high with two lines of quest text and 162 with one, so a line
+  is 57. It starts about 681 from the top. Its parent panel was 274 for the same 219.
+- The minimap ends 0.07 of the screen height from the right edge. The quest text starts
+  0.366 from it. In combat the button hints started at 0.74 of the height.
+- Every trace of a fight opened with a hit on a `crowd` target, and the owner had shot a
+  cop: patrol cops are part of the crowd. The scripts treat them as police as well
+  (`IsPrevention()`). Decided: shooting them keeps costing style.
+
+Not seen in game yet: quest text longer than two lines, and other screen shapes.
+
 ## Still needs the game
 
 Run the probe; it prints each of these and collects the distinct values.

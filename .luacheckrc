@@ -37,6 +37,7 @@ read_globals = {
 
     -- RED4 engine types used by this mod
     "entEntity",
+    "inkWidgetRef",
     "gamedataAttackType",
     "hitFlag",
 
@@ -48,6 +49,6 @@ read_globals = {
 files["tests/"] = {
     globals = {
         "Game", "GetDisplayResolution", "GetMod", "ImGui", "ImGuiCond", "ImGuiWindowFlags",
-        "Observe", "ObserveAfter", "entEntity", "gamedataAttackType", "hitFlag", "registerForEvent",
+        "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "hitFlag", "registerForEvent",
     },
 }

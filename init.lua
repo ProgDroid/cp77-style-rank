@@ -1,6 +1,7 @@
 local GameHUD = require("cet-kit/GameHUD")
 local GameUI = require("cet-kit/GameUI")
 local Meter = require("meter")
+local QuestTracker = require("quest_tracker")
 
 local styleRankMax = 6
 
@@ -87,6 +88,7 @@ local StylishCombat = {
 function StylishCombat.new()
     registerForEvent("onInit", function ()
         GameHUD.Initialize()
+        QuestTracker.observe()
 
         GameUI.Observe(function(state)
             local inPlay = StylishCombat:isActive() and
@@ -213,7 +215,8 @@ function StylishCombat.new()
 
     registerForEvent("onDraw", function()
         if StylishCombat:isDisplaying() then
-            StylishCombat.meter:draw(StylishCombat.styleRank.rank, StylishCombat.styleRank.title)
+            StylishCombat.meter:draw(
+                StylishCombat.styleRank.rank, StylishCombat.styleRank.title, QuestTracker.bottom())
         end
     end)
 

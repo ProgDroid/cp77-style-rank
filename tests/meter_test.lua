@@ -169,13 +169,13 @@ local SCREENS = { { 3440, 1440 }, { 2560, 1440 }, { 1920, 1080 }, { 1280, 800 } 
 local BODY, DARK = stub.colour("#23252c"), stub.colour("#0d0d10")
 local RED, CYAN = stub.colour("#ff2a4a"), stub.colour("#00e5ff")
 
-local function draw(meter, rank, screen)
+local function draw(meter, rank, screen, questBottom)
     screen = screen or SCREENS[1]
     local record
     ImGui, record = stub.new()
     ImGuiWindowFlags, ImGuiCond = stub.windowFlags, stub.cond
     GetDisplayResolution = function() return screen[1], screen[2] end
-    meter:draw(rank, TITLES[rank + 1])
+    meter:draw(rank, TITLES[rank + 1], questBottom)
     return record
 end
 
@@ -240,6 +240,39 @@ function tests.stays_clear_of_quest_and_buttons()
             local title = shapes[#shapes]
             assert(top >= 0.49 * screen[2], ("rank %d starts at %.2f"):format(rank, top / screen[2]))
             assert(title.points[1][2] + title.size <= 0.71 * screen[2])
+        end
+    end
+end
+
+-- Two lines of quest text end at 0.417, as measured in game.
+function tests.short_quest_text_does_not_move_it()
+    local function place(questBottom)
+        local left, top, right = bounds(draw(Meter.new(), 3, SCREENS[1], questBottom).shapes, DARK)
+        return ("%.2f %.2f %.2f"):format(left, top, right)
+    end
+    assert(place(0.417) == place(nil))
+end
+
+function tests.longer_quest_text_pushes_it_down()
+    for _, screen in ipairs(SCREENS) do
+        for rank = 0, 6 do
+            local shapes = draw(Meter.new(), rank, screen, 0.515).shapes
+            local _, top, right = bounds(shapes, DARK)
+            local title = shapes[#shapes]
+            assert(top >= 0.515 * screen[2], "covers the quest text")
+            assert(math.abs(right - (screen[1] - 0.07 * screen[2])) < 1, "left the minimap's line")
+            assert(title.points[1][2] + title.size <= 0.74 * screen[2], "covers the button hints")
+        end
+    end
+end
+
+-- The quest text starts 0.366 from the right of the screen.
+function tests.very_long_quest_text_moves_it_beside()
+    for _, screen in ipairs(SCREENS) do
+        for rank = 0, 6 do
+            local left, top, right = bounds(draw(Meter.new(), rank, screen, 0.6).shapes, DARK)
+            assert(right <= screen[1] - 0.366 * screen[2], "still in the quest text's column")
+            assert(left > screen[1] / 2 and top > 0.48 * screen[2])
         end
     end
 end
