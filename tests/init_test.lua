@@ -7,7 +7,8 @@ local root = package.path:match("^(.*)/%?%.lua")
 local tests = {}
 
 local HERO, GANGER = "hero", "ganger"
-local GUN, PRESSURE_WAVE = 3, 8
+local GUN, PRESSURE_WAVE, EFFECT = 3, 8, 2
+local HERO_ID = 1
 
 -- Keeps hooks by class and function, as the game does.
 local function hookInto(hooks)
@@ -35,11 +36,11 @@ local function loadMod()
     registerForEvent = function(name, callback) game.events[name] = callback end
     Observe, ObserveAfter = hookInto(game.before), hookInto(game.after)
     GetMod = function(name) error("asked for another mod: " .. name) end
-    gamedataAttackType = { Effect = 2, PressureWave = PRESSURE_WAVE }
+    gamedataAttackType = { Effect = EFFECT, PressureWave = PRESSURE_WAVE }
     hitFlag = setmetatable({}, { __index = function(_, name) return name end })
-    entEntity = { GetEntityID = function(entity) return { hash = ffi.new("uint64_t", #entity.kind) } end }
+    entEntity = { GetEntityID = function(entity) return { hash = ffi.new("uint64_t", entity.id) } end }
     gamedataNPCHighLevelState = { Alerted = "alerted", Combat = "combat", Relaxed = "relaxed" }
-    local hero = { kind = HERO, GetNPCsAroundObject = function() return game.around end }
+    local hero = { kind = HERO, id = HERO_ID, GetNPCsAroundObject = function() return game.around end }
     Game = { GetPlayer = function() return hero end }
     GetDisplayResolution = function() return 3440, 1440 end
     inkWidgetRef = { Get = function(ref) return ref.widget end }
@@ -52,9 +53,11 @@ local function loadMod()
     return game
 end
 
-local function entity(kind)
+local function entity(kind, id)
     return {
         kind = kind,
+        id = id or (kind == HERO and HERO_ID or 2),
+        IsPuppet = function() return true end,
         IsPlayer = function() return kind == HERO end,
         IsDead = function() return false end,
         IsVendor = function() return false end,
@@ -205,6 +208,17 @@ function tests.surprise_is_read_before_the_hit_lands()
     near(game.mod.styleRankPercentage, 10 + 36)
 end
 
+-- A part of an enemy that the game tracks on its own, as on machines and bosses.
+local function weakSpot(owner)
+    return {
+        id = 99,
+        IsPuppet = function() return false end,
+        IsPlayer = function() return false end,
+        IsDead = function() return false end,
+        GetOwner = function() return owner end,
+    }
+end
+
 -- A fight in which time passes but nothing drains.
 local function frozen(rank, percentage)
     local game = fight(rank, percentage)
@@ -283,6 +297,98 @@ function tests.a_burst_costs_one_hit()
     game.events.onUpdate(1)
     land(game, entity(HERO), attack(GANGER, GUN))
     near(game.mod.styleRankPercentage, 40)
+end
+
+local KILL = { "WasKillingBlow" }
+
+local function reward(game, victim, killer)
+    game.before.ScriptedPuppet.RewardKiller(victim, killer, 1, true)
+end
+
+local function hitWeakSpot(game, part, event)
+    game.after.ScriptedWeakspotObject.DamagePipelineFinalized(part, event)
+end
+
+function tests.a_kill_pays_a_takedown()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, GUN, KILL))
+    near(game.mod.styleRankPercentage, 86)
+end
+
+function tests.a_shotgun_kill_pays_once()
+    local game = frozen(0, 10)
+    for _ = 1, 7 do land(game, entity(GANGER), attack(HERO, GUN)) end
+    land(game, entity(GANGER), attack(HERO, GUN, KILL))
+    near(game.mod.styleRankPercentage, 86)
+end
+
+function tests.bleeding_out_counts()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, EFFECT))
+    near(game.mod.styleRankPercentage, 10)
+    land(game, entity(GANGER), attack(HERO, EFFECT, KILL))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+function tests.a_grapple_counts()
+    local game = frozen(0, 10)
+    reward(game, entity(GANGER), entity(HERO))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+-- The ids are new uint64_t values on every read, which Lua tables tell apart.
+function tests.one_takedown_per_enemy()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, KILL))
+    reward(game, entity(GANGER, 7), entity(HERO))
+    land(game, entity(GANGER, 7), attack(HERO, EFFECT, KILL))
+    near(game.mod.styleRankPercentage, 86)
+
+    game.mod.styleRankPercentage = 10
+    reward(game, entity(GANGER, 8), entity(HERO))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+function tests.a_new_fight_forgets_who_was_down()
+    local game = frozen(0, 10)
+    reward(game, entity(GANGER, 7), entity(HERO))
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
+    reward(game, entity(GANGER, 7), entity(HERO))
+    near(game.mod.styleRankPercentage, 40)
+end
+
+function tests.nobody_else_is_paid()
+    local game = frozen(0, 10)
+    reward(game, entity(GANGER), entity(GANGER))
+    reward(game, entity(GANGER), nil)
+    reward(game, entity(HERO), entity(GANGER))
+    reward(game, entity(HERO), entity(HERO))
+    reward(game, crowd(), entity(HERO))
+    reward(game, target("IsVendor", true), entity(HERO))
+    near(game.mod.styleRankPercentage, 10)
+end
+
+function tests.a_weak_spot_object_is_precise()
+    for _, flags in ipairs({ {}, KILL }) do -- the killing blow is to the part, not the enemy
+        local game = frozen(6)
+        hitWeakSpot(game, weakSpot(entity(GANGER)), attack(HERO, GUN, flags))
+        near(game.mod.styleRankPercentage, 65)
+    end
+end
+
+function tests.an_ordinary_hit_is_not_a_weak_spot()
+    local game = frozen(6)
+    hitWeakSpot(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+function tests.a_weak_spot_without_a_living_owner()
+    local game = frozen(6)
+    hitWeakSpot(game, weakSpot(nil), attack(HERO, GUN))
+    hitWeakSpot(game, weakSpot(target("IsDead", true)), attack(HERO, GUN))
+    hitWeakSpot(game, weakSpot(weakSpot(nil)), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 50)
 end
 
 function tests.civilians_still_cost_the_same()

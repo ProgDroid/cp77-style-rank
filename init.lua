@@ -11,6 +11,7 @@ local styleRankMax = 6
 -- forgiving at D, strict at SSS. Where the numbers come from:
 -- docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md
 local hitPay = { 36, 10 }
+local takedownPay = { 40, 15 }
 local hurtCost = { 5, 25 }
 local civilianCost = { 15, 22.5 }
 local drainPerSecond = { 1, 12 }
@@ -133,6 +134,7 @@ local StylishCombat = {
     sinceHurt = math.huge,
     lastHitPay = 0,
     lastHitPrecise = false,
+    downed = {},
     hidden = false,
     sinceSearchCheck = 0,
     styleRank = StyleRank,
@@ -201,6 +203,20 @@ function StylishCombat.new()
 
         ObserveAfter('ScriptedPuppet', 'DamagePipelineFinalized', function(self, event)
             StylishCombat:scoreHit(self, Hits.read(self, event), targetFactor)
+        end)
+
+        -- Some machines and bosses have weak spots that are objects of their own. Name this
+        -- class, not its parent: that one inherits the function, so CET would catch every hit.
+        ObserveAfter('ScriptedWeakspotObject', 'DamagePipelineFinalized', function(self, event)
+            StylishCombat:scoreWeakSpot(self, Hits.read(self, event))
+        end)
+
+        -- Covers takedowns without a damaging hit, such as grapples. The game may call it
+        -- twice for one enemy, knocked out and then finished.
+        Observe('ScriptedPuppet', 'RewardKiller', function(self, killer)
+            if self ~= nil and killer ~= nil and killer:IsPlayer() then
+                StylishCombat:tookDown(self)
+            end
         end)
 
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)
@@ -300,28 +316,75 @@ function StylishCombat:increaseStyle(amount)
     end
 end
 
--- hit comes from Hits.read. Hits on the dead carry noDamage, as do normal landings.
+local function isCivilian(target)
+    -- The crowd includes cops on patrol. The owner wants shooting them to cost
+    -- style too (2026-12-20); cops who come after V are not crowd, and pay.
+    return target:IsVendor() or target:IsCrowd()
+end
+
+-- hit comes from Hits.read.
 function StylishCombat:scoreHit(target, hit, targetFactor)
-    if hit == nil or hit.noDamage or hit.effect then
+    if hit == nil then
         return
     end
 
-    if hit.onV then
-        if hit.stopped then
-            return
-        end
-
-        if hit.byV and hit.type == gamedataAttackType.PressureWave then
-            self:tookDamage(styleFallDamageFactor)
+    -- Hits on the dead carry noDamage, as do normal landings.
+    if not hit.noDamage and not hit.effect then
+        if hit.onV then
+            self:scoreHitOnV(hit)
+        elseif isCivilian(target) then
+            self:hitNPC()
         else
-            self:tookDamage(hit.byV and factorSelfDamage(1) or 1)
+            self:dealtDamage(targetFactor, hit.precise)
         end
-    elseif target:IsVendor() or target:IsCrowd() then
-        -- The crowd includes cops on patrol. The owner wants shooting them to cost
-        -- style too (2026-12-20); cops who come after V are not crowd, and pay.
-        self:hitNPC()
+    end
+
+    -- Bleeding and quickhacks pay nothing by themselves, but their kills count.
+    if hit.killingBlow and hit.byV then
+        self:tookDown(target)
+    end
+end
+
+function StylishCombat:scoreHitOnV(hit)
+    if hit.stopped then
+        return
+    end
+
+    if hit.byV and hit.type == gamedataAttackType.PressureWave then
+        self:tookDamage(styleFallDamageFactor)
     else
-        self:dealtDamage(targetFactor, hit.precise)
+        self:tookDamage(hit.byV and factorSelfDamage(1) or 1)
+    end
+end
+
+function StylishCombat:scoreWeakSpot(part, hit)
+    if hit == nil or part:IsPuppet() then
+        return
+    end
+
+    local owner = part:GetOwner()
+
+    if owner == nil or not owner:IsPuppet() or owner:IsDead() then
+        return
+    end
+
+    hit.precise = true
+    hit.killingBlow = false -- it was the part that broke
+    self:scoreHit(owner, hit, factorTarget(owner))
+end
+
+-- Killed or knocked out. Each enemy pays once per fight.
+function StylishCombat:tookDown(target)
+    if target:IsPlayer() or isCivilian(target) then
+        return
+    end
+
+    -- The hash is a 64-bit number, which as a table key only ever equals itself.
+    local id = tostring(entEntity.GetEntityID(target).hash)
+
+    if not self.downed[id] then
+        self.downed[id] = true
+        self:earn(atRank(takedownPay, self.styleRank.rank))
     end
 end
 
@@ -388,6 +451,7 @@ end
 
 function StylishCombat:reset()
     self.hidden = false
+    self.downed = {}
     self:setActive(false)
     self:setDisplay(false)
     self:resetStyleMeter()
