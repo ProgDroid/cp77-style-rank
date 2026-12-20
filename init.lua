@@ -245,16 +245,34 @@ function StylishCombat.new()
             HitLog.add("down", self, { paid = StylishCombat:wasDowned(self) })
         end)
 
+        -- Only a heal the player triggers costs style. The healing item's use animation is the
+        -- only caller of this static function (no self). The action it runs is also fired by
+        -- UseConsumableEffector without the player, so it is not observed. See
+        -- docs/superpowers/specs/2026-12-20-civilians-heals-repetition-design.md.
+        Observe('ItemActionsHelper', 'UseHealCharge', function()
+            local before = StylishCombat:standing()
+            StylishCombat:healed()
+            HitLog.add("heal", Game.GetPlayer(), { before = before, after = StylishCombat:standing() })
+        end)
+
+        -- Logged only, to show which automatic heals reach CET.
+        local function automaticHeal(_, owner)
+            HitLog.add("autoheal", owner or Game.GetPlayer(), {})
+        end
+        Observe('UseConsumableEffector', 'ActionOn', automaticHeal)
+        Observe('UseConsumableEffector', 'RepeatedAction', automaticHeal)
+
+        -- A rise in health costs nothing by itself: it cannot tell who healed. Logged only.
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)
             if self == nil or
                 event == nil or
                 event.healthDifference == nil or
-                event.healthDifference <= 1 then -- Do not punish player for having passive healing
+                event.healthDifference <= 1 then -- passive regeneration
                     return
             end
 
             if entEntity.GetEntityID(self).hash == entEntity.GetEntityID(Game.GetPlayer()).hash then
-                StylishCombat:healed()
+                HitLog.add("health", self, { healthDifference = event.healthDifference })
             end
         end)
 

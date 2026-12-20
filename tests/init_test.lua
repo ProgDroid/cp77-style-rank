@@ -445,9 +445,25 @@ function tests.drain_and_heals_do_not_shake()
     local game = fight()
     game.events.onUpdate(0.1)
     near(game.mod.styleRankPercentage, 49.9)
-    game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
+    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
     near(game.mod.styleRankPercentage, 46.15)
     assert(game.mod.meter.shake == 0 and game.mod.meter:tear() == 0)
+end
+
+function tests.a_healing_item_costs()
+    local game = frozen(0)
+    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
+    near(game.mod.styleRankPercentage, 46.25)
+    assert(game.mod.meter.shake == 0)
+end
+
+-- Biomonitor, Second Heart and perks. The effector fires a healing item without the player.
+function tests.other_heals_cost_nothing()
+    local game = frozen(0)
+    game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
+    game.before.UseConsumableEffector.ActionOn({}, entity(HERO))
+    game.before.UseConsumableEffector.RepeatedAction({}, entity(HERO))
+    near(game.mod.styleRankPercentage, 50)
 end
 
 function tests.drain_rank_down_has_no_slam()
@@ -695,6 +711,19 @@ function tests.dropped_hits_are_logged_too()
     wait(game, 1.1)
     has(logged(game, "hit")[1], "noDamage=true", "after=0:10.0")
     has(logged(game, "weakspot")[1], "IsHostile=?")
+end
+
+function tests.heals_are_logged()
+    local game = frozen(0, 10)
+    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
+    game.before.UseConsumableEffector.ActionOn({}, entity(HERO))
+    game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
+    game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 0.05 })
+    wait(game, 1.1)
+    assert(#logged(game, "heal") == 1 and #logged(game, "autoheal") == 1)
+    local health = logged(game, "health")
+    assert(#health == 1, #health .. " health lines")
+    has(health[1], "healthDifference=30")
 end
 
 function tests.an_unpaid_knock_out_is_visible()
