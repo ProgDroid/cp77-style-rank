@@ -9,6 +9,14 @@ local basePercentageIncrease = 15
 local basePercentageDecrease = 12
 local baseTickReduction = 3
 
+-- The shot that opens a fight lands just before the fight starts, so style earned
+-- outside one is kept for this many seconds after the last hit, then forgotten.
+local openingStyleDuration = 5
+
+-- The values of the game's PlayerCombatState that matter here. Stealth means crouched
+-- with no enemy tracking V; crouching in the middle of a fight is still combat.
+local combatState = { inCombat = 1, outOfCombat = 2, stealth = 3 }
+
 local styleHealFactor = 0.75
 local styleSelfDamageFactor = 1.5
 local styleFallDamageFactor = 0.75
@@ -80,6 +88,7 @@ local StylishCombat = {
     displayStyleMeter = false,
     styleRankPercentage = 0,
     repetitionModifier = 1,
+    sinceDealtDamage = 0,
     styleRank = StyleRank,
     meter = Meter.new(),
     paused = false
@@ -104,19 +113,26 @@ function StylishCombat.new()
         end)
 
         Observe('PlayerPuppet', 'OnCombatStateChanged', function(_, newState)
-            if newState == 1 then
-                GameHUD.ShowWarning(styleInitMessage, styleInitMessageDuration)
+            -- On trial since 2026-12-20: stealth neither ends a fight nor starts one.
+            if newState == combatState.stealth then
+                return
+            end
+
+            if newState == combatState.inCombat then
+                -- Already active when V slipped into stealth and was found again.
+                if not StylishCombat:isActive() then
+                    GameHUD.ShowWarning(styleInitMessage, styleInitMessageDuration)
+                end
+
                 StylishCombat:start()
+                return
             end
 
-            if StylishCombat:isActive() and newState == 2 then
+            if StylishCombat:isActive() and newState == combatState.outOfCombat then
                 GameHUD.ShowWarning(StylishCombat.styleRank.message, styleEndMessageDuration)
-                StylishCombat:reset()
             end
 
-            if newState ~= 1 then
-                StylishCombat:reset()
-            end
+            StylishCombat:reset()
         end)
 
         Observe('PlayerPuppet', 'OnDeath', function()
@@ -221,7 +237,9 @@ function StylishCombat.new()
     end)
 
     registerForEvent('onUpdate', function(delta)
-        if StylishCombat:isActive() and not StylishCombat:isPaused() then
+        if not StylishCombat:isActive() then
+            StylishCombat:forgetOldStyle(delta)
+        elseif not StylishCombat:isPaused() then
             StylishCombat:tick(delta)
         end
 
@@ -300,6 +318,7 @@ function StylishCombat:tookDamage(factor)
 end
 
 function StylishCombat:dealtDamage(factor)
+    self.sinceDealtDamage = 0
     self:increaseStyle(self:baseIncrease() * factor)
     self.meter:hit()
 end
@@ -351,6 +370,14 @@ end
 
 function StylishCombat:tick(delta)
     self:reduceStyle(delta * self:baseTickReduction())
+end
+
+function StylishCombat:forgetOldStyle(delta)
+    self.sinceDealtDamage = self.sinceDealtDamage + delta
+
+    if self.sinceDealtDamage > openingStyleDuration then
+        self:reset()
+    end
 end
 
 function StylishCombat:setPaused(value)

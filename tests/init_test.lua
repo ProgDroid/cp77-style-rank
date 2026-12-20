@@ -173,6 +173,76 @@ function tests.opening_shot_counts()
     assert(game.mod:isDisplaying() and game.mod.styleRankPercentage > 20)
 end
 
+local function wait(game, seconds)
+    for _ = 1, seconds * 60 do game.events.onUpdate(1 / 60) end
+end
+
+function tests.style_from_before_the_fight_fades()
+    local game = loadMod()
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    wait(game, 4)
+    near(game.mod.styleRankPercentage, 21)
+    wait(game, 2)
+    assert(game.mod.styleRankPercentage == 0, "a hit from 6 seconds ago still counts")
+end
+
+function tests.a_rank_from_before_the_fight_fades()
+    local game = loadMod()
+    for _ = 1, 5 do game.hooks.OnHit(entity(GANGER), attack(HERO, GUN)) end
+    assert(game.mod.styleRank.rank == 1)
+    wait(game, 6)
+    assert(game.mod.styleRank.rank == 0 and game.mod.styleRank.title == "Dull")
+end
+
+function tests.each_opening_hit_restarts_the_wait()
+    local game = loadMod()
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    wait(game, 4)
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    wait(game, 4)
+    near(game.mod.styleRankPercentage, 42)
+end
+
+function tests.a_fight_without_hits_does_not_fade()
+    local game = fight(3, 60)
+    wait(game, 6)
+    assert(game.mod:isActive() and game.mod.styleRank.rank == 3)
+    assert(game.mod.styleRankPercentage > 0)
+end
+
+-- The game says stealth (3) when V is crouched and no enemy is tracking them any more.
+function tests.stealth_leaves_the_meter_alone()
+    local game = fight(3, 60)
+    game.hooks.OnCombatStateChanged(nil, 3)
+    assert(game.mod:isDisplaying() and game.mod.styleRank.rank == 3)
+    near(game.mod.styleRankPercentage, 60)
+    game.events.onUpdate(0.1)
+    near(game.mod.styleRankPercentage, 59.2)
+end
+
+function tests.being_found_again_continues_the_fight()
+    local game = fight(3, 60)
+    game.hooks.OnCombatStateChanged(nil, 3)
+    game.hooks.OnCombatStateChanged(nil, 1)
+    assert(game.mod.styleRank.rank == 3 and game.mod:isDisplaying())
+    assert(#game.warnings == 1, "the opening message was shown again")
+end
+
+function tests.leaving_stealth_ends_the_fight()
+    local game = fight(3, 60)
+    game.hooks.OnCombatStateChanged(nil, 3)
+    game.hooks.OnCombatStateChanged(nil, 2)
+    assert(not game.mod:isActive() and game.mod.styleRank.rank == 0)
+    assert(game.warnings[#game.warnings] == "You've done great")
+end
+
+function tests.sneaking_does_not_start_the_meter()
+    local game = loadMod()
+    game.hooks.OnCombatStateChanged(nil, 3)
+    assert(not game.mod:isActive() and not game.mod:isDisplaying())
+    assert(#game.warnings == 0)
+end
+
 function tests.opening_on_a_civilian_earns_nothing()
     local game = loadMod()
     local civilian = entity("civilian")
