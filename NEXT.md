@@ -6,6 +6,9 @@ shots pay extra, kills and knock-outs pay a bonus, spraying is worth much less, 
 retuned for 2.x so that a scrappy fight should land around B. It is already in the game folder, with a
 temporary log of every hit.
 
+Your first logged session (tonight) climbed from D to S in one fight. Headshots, the Relic's weak spots
+and kills all paid as planned. Knock-outs, grapples and blocked bullets have not turned up in the log yet.
+
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
   Engine Tweaks (1.39.2 for game 2.51).
@@ -30,10 +33,11 @@ The scoring:
 
 ## Try this
 1. Reload the mods from the Cyber Engine Tweaks window, outside a fight, or restart the game.
-2. In one or two fights, try: a headshot, a highlighted vulnerable spot, a kill, a knock-out with a
-   non-lethal weapon, a grapple, and a deflected or blocked bullet.
+2. In one or two fights, try what the first log did not show: a knock-out with a non-lethal weapon, a
+   grapple, and a bullet you block or deflect with a blade.
 3. Count how many enemies you knocked out rather than killed, and tell me, with how the letter felt.
-   `hits.log` in the mod's folder records the rest; it starts empty each time the mod loads.
+   `hits.log` in the mod's folder records the rest; it starts empty each time the mod loads, so copy it
+   somewhere before reloading if a fight was interesting.
 4. If you come across a quest with a lot of text, look at where the letter goes.
 
 ## Things you might notice
@@ -49,6 +53,8 @@ The scoring:
 - Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
   precision and takedowns are what climb.
 - Shooting a civilian with a shotgun costs once per pellet, which can drop a whole rank.
+- An enemy you wear down that then falls to something else (an ally, bleeding, a fire) pays no takedown
+  bonus. It happened once in the first log.
 
 ## Tell me if
 - A scrappy fight lands far from B, or the top ranks feel out of reach or too easy.
@@ -82,6 +88,7 @@ The scoring:
   the log will show whether they arrive.
 
 ## Feedback log
+- 2026-12-20: The last change went well.
 - 2026-12-20: The headshot and balance work feels good after a first look; the logged session is next.
 - 2026-12-20: The letter going at the end of a fight in stealth: confirmed in game.
 - 2026-12-20: The meter now works in stealth. Decided: once the fight ends the letter goes, crouched or not.
