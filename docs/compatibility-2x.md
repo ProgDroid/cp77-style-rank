@@ -91,9 +91,21 @@ One session, reported by the owner, with no errors:
   damage system sets it on self-hits that cost nothing, so a self `PressureWave`
   without it counts as fall damage, at half the cost of other self-damage.
 
-The last two changes were checked with stubs only. That damaging falls arrive as
-`PressureWave` is inferred: any other type except `Effect` would already have
-cost the full self-damage penalty, and no drop was noticed.
+Both were then confirmed in a traced run the same day, after a game restart:
+
+- A fall that cost 19.7 health arrived as a self `PressureWave` without
+  `DealNoDamage` and took 9 points. A harmless landing had the flag set.
+- `DealNoDamage` is not set yet in `OnHit`, only once the pipeline has finalized.
+- The meter hid in the scanner and came back on closing it, twice. In an earlier
+  session, where the mods had been reloaded without a restart, it did not come
+  back. The cause of that was not found.
+- The bar looked as if it never filled, while the trace showed hits adding 21
+  points each. The Dull fill (`#10141c`) was almost the same as its black
+  background (contrast 1.14 to 1), so it only became visible after a rank up.
+  With brighter colours the owner saw it fill, also after closing the scanner.
+- In two traced fights the meter peaked at 56 and never left the lowest rank.
+  Enemy hits cost 12 each and arrived in bursts, up to five in one second, against
+  21 per hit by V. Worth knowing for the retune.
 
 ## Still needs the game
 
@@ -134,7 +146,7 @@ Upstream declares `framework = '1.29.0'` while CET is at 1.39.2, and the file
 has not changed materially since December 2023.
 
 - [x] Meter hides in menus, inventory and map. Loading was not looked at on its own.
-- [ ] Meter hides in the scanner (changed after the first run).
+- [x] Meter hides in the scanner and comes back.
 - [x] **Fast travel** worked without errors. The previously vendored copy carried three local
       workarounds on the `FastTravelSystem` observers that upstream does not
       have. Those are now gone. If fast travel throws in the CET console, that

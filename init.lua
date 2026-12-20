@@ -58,9 +58,11 @@ local styleBackgroundColours = {
     "#655519", -- SMOKIN' SEXY STYLE
 }
 
+-- Every meter starts on the Dull pair, so the fill has to stand out from its
+-- background there too, or the bar looks stuck until the first rank up.
 local styleColours = {
-    "#10141c", -- Dull
-    "#254c4b", -- Competent
+    "#6b7c93", -- Dull
+    "#3f8a87", -- Competent
     "#5ef6ff", -- Badass
     "#db433f", -- Amazing
     "#ffd740", -- Super
