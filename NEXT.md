@@ -2,8 +2,9 @@
 
 ## Where we are
 The new meter works in the game and you like the look: one big letter per rank, from D to SSS, that fills
-up as you score. It now lines up with the minimap and stays clear of the quest text. The mod no longer
-needs CPStyling.
+up as you score. Its new place, in line with the minimap and clear of the quest text, is fine too. Two
+changes are waiting for you to try: stealth no longer wipes your rank, and old hits no longer count
+towards the next fight. The new version is already in the game folder.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -14,11 +15,15 @@ needs CPStyling.
 The letter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or hurt
 yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
 ghosts, and getting hit shakes it. Normal landings are free. It hides in menus and in the scanner; in
-the scanner it keeps draining.
+the scanner it keeps draining. Style from before a fight is forgotten 5 seconds after your last hit, so
+the shot that opens a fight counts and older ones do not.
 
 ## Try this
-1. Close the game and start it again, so that it loads the latest version.
-2. Track a quest with a lot of text, or several goals, and get into a fight. The letter should sit below
+1. Reload the mods from the Cyber Engine Tweaks window, or restart the game.
+2. Get into a fight, score a little, then break away and crouch until the enemies lose you. The letter
+   should stay and keep draining. Let them find you again: the fight should go on with the same rank.
+3. Win a fight while crouched. The letter stays until you stand up. Does that feel right?
+4. If you come across a quest with a lot of text, or several goals, look at where the letter goes: below
    the text, or to the left of it when the text is very long.
 
 ## Things you might notice
@@ -27,13 +32,16 @@ the scanner it keeps draining.
 - In a fast burst, some hits do not tear the letter. They still score. That is on purpose, or automatic
   weapons would keep it torn all the time.
 - The title under the letter is in a plain, slightly soft font. A mod cannot load its own.
-- Entering stealth still wipes your rank. You chose to trial stealth not affecting the meter at all.
+- Stealth not affecting the meter is a trial. The game only calls it stealth when you are crouched and no
+  enemy is tracking you; crouching in the middle of a fight never mattered.
 - Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
 - Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
 - The balance was set for 1.6 and is harsh on 2.x: in two fights the meter never left the lowest rank,
   because enemy hits come in bursts and each takes off more than half of what your own hit adds.
 
 ## Tell me if
+- Keeping your rank in stealth feels right, or the letter hangs around too long after a fight.
+- The shot that opens a fight does not count. From very far away, the fight may start too late for it.
 - The letters look blurry, or show thin lines or gaps between their parts.
 - The letter covers the quest text, the button hints or anything else.
 - The letter is hard to read in daylight.
@@ -55,9 +63,10 @@ the scanner it keeps draining.
 ## Known rough edges
 - Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
 - The meter's place was only measured at 3440x1440.
-- Style from hitting an enemy outside a fight never fades, so it can carry over into the next fight.
+- The stealth change and the fading of old hits were only checked outside the game.
 
 ## Feedback log
+- 2026-12-20: The moved meter is fine. No long quest text seen yet.
 - 2026-12-20: The new look is really good. It covered the quest text and lined up with nothing; moved, and
   the new place was confirmed with two lines of quest text. Starting a fight by shooting a normal enemy
   gives style straight away. Decided: shooting cops keeps costing style.
