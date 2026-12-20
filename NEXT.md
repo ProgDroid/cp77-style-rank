@@ -82,6 +82,7 @@ The scoring:
   the log will show whether they arrive.
 
 ## Feedback log
+- 2026-12-20: The headshot and balance work feels good after a first look; the logged session is next.
 - 2026-12-20: The letter going at the end of a fight in stealth: confirmed in game.
 - 2026-12-20: The meter now works in stealth. Decided: once the fight ends the letter goes, crouched or not.
 - 2026-12-20: The moved meter is fine. No long quest text seen yet.
