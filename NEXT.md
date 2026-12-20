@@ -1,10 +1,10 @@
 # NEXT
 
 ## Where we are
-The new meter works in the game and you like the look: one big letter per rank, from D to SSS, that fills
-up as you score. Its new place, in line with the minimap and clear of the quest text, is fine too. Your
-rank now lasts through stealth, and the letter goes once the fight is over, even when you are crouched.
-You confirmed both in the game, and the latest version is already in the game folder.
+The meter looks right and behaves right in stealth. New and not played yet: headshots and other aimed
+shots pay extra, kills and knock-outs pay a bonus, spraying is worth much less, and the numbers are
+retuned for 2.x so that a scrappy fight should land around B. It is already in the game folder, with a
+temporary log of every hit.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -14,16 +14,27 @@ You confirmed both in the game, and the latest version is already in the game fo
 ## How it behaves
 The letter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or hurt
 yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
-ghosts, and getting hit shakes it. Normal landings are free. It hides in menus and in the scanner; in
-the scanner it keeps draining. Style from before a fight is forgotten 5 seconds after your last hit, so
-the shot that opens a fight counts and older ones do not. When you hide, the letter stays while enemies
-search for you, and goes about a second after the last one is dead or has given up.
+ghosts, and getting hit shakes it. It hides in menus and in the scanner; in the scanner it keeps
+draining. When you hide, the letter stays while enemies search for you, and goes once the fight is over.
+
+The scoring:
+- A hit pays 36 points at D, down to 10 at SSS. Headshots, the vulnerable spots the Relic highlights and
+  weak spots on robots and bosses pay half again. If any pellet of a shotgun blast hits the head, the
+  whole blast counts as a headshot.
+- Hits closer than a second apart pay in proportion, so holding the trigger earns about one hit a
+  second.
+- Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
+- Being hit costs 5 at D, up to 25 at SSS, at most once a second. Attacks you dodge, block or deflect
+  cost nothing.
+- The meter drains 1 point a second at D, up to 12 at SSS.
 
 ## Try this
-1. Hit an enemy without starting a fight, wait more than 5 seconds, then start one. The letter should
-   start empty. The shot that opens a fight should still count.
-2. If you come across a quest with a lot of text, or several goals, look at where the letter goes: below
-   the text, or to the left of it when the text is very long.
+1. Reload the mods from the Cyber Engine Tweaks window, outside a fight, or restart the game.
+2. In one or two fights, try: a headshot, a highlighted vulnerable spot, a kill, a knock-out with a
+   non-lethal weapon, a grapple, and a deflected or blocked bullet.
+3. Count how many enemies you knocked out rather than killed, and tell me, with how the letter felt.
+   `hits.log` in the mod's folder records the rest; it starts empty each time the mod loads.
+4. If you come across a quest with a lot of text, look at where the letter goes.
 
 ## Things you might notice
 - The meter can change place when the quest text changes. That is on purpose.
@@ -34,11 +45,14 @@ search for you, and goes about a second after the last one is dead or has given 
 - Standing up after the enemies lose you ends the fight at once, even if they are still searching. The
   game itself reports the fight as over then.
 - Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
-- Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
-- The balance was set for 1.6 and is harsh on 2.x: in two fights the meter never left the lowest rank,
-  because enemy hits come in bursts and each takes off more than half of what your own hit adds.
+- Repeating the same attack is not penalised yet, and ricochets earn nothing extra.
+- Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
+  precision and takedowns are what climb.
+- Shooting a civilian with a shotgun costs once per pellet, which can drop a whole rank.
 
 ## Tell me if
+- A scrappy fight lands far from B, or the top ranks feel out of reach or too easy.
+- Headshots, kills or knock-outs do not seem to pay.
 - The letter hangs around after a fight, or vanishes as soon as you hide. If it vanishes, look for a line
   starting with `[Style Rank]` in the Cyber Engine Tweaks console.
 - The shot that opens a fight does not count. From very far away, the fight may start too late for it.
@@ -63,7 +77,9 @@ search for you, and goes about a second after the last one is dead or has given 
 ## Known rough edges
 - Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
 - The meter's place was only measured at 3440x1440.
-- The fading of old hits was only checked outside the game.
+- The fading of old hits and all of the new scoring were only checked outside the game.
+- Highlighted spots, robot weak spots, knock-outs and blocked bullets come from reading the game's scripts;
+  the log will show whether they arrive.
 
 ## Feedback log
 - 2026-12-20: The letter going at the end of a fight in stealth: confirmed in game.
