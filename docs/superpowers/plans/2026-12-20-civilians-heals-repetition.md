@@ -10,6 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-20-civilians-heals-repetition-design.md`
 
+Revised after `docs/superpowers/reviews/2026-12-20-civilians-heals-repetition-plan-redteam.md` and the
+final review: the heal hook is observed by its full name, `UseHealCharge;GameObjectItemID` (CET
+observes a scripted static only by its full name), and `hit.weapon` is `Hits.unknown` when the weapon
+cannot be read, so the log shows `weapon=?`; scoring treats it as no weapon.
+
 ## Global Constraints
 
 - Everything is declared `local`: CET shares globals between mods. Never edit `cet-kit/`.
@@ -58,7 +63,7 @@
   - `heals_are_logged`: one of each of the three, `wait(game, 1.1)`; `logged(game, "heal")`, `"autoheal"` and `"health"` have one line each; the `health` line has `healthDifference=30`.
   - Change `drain_and_heals_do_not_shake` to heal through `UseHealCharge`.
 - [ ] **Step 2:** Run: they fail (no such hooks; the health event still costs).
-- [ ] **Step 3:** In `onInit`: `Observe('ItemActionsHelper', 'UseHealCharge', ...)` calls `healed()` and logs `heal` against `Game.GetPlayer()`. `Observe('UseConsumableEffector', 'ActionOn' / 'RepeatedAction', ...)` logs `autoheal` only. `OnHealthUpdateEvent` keeps its guards but only logs `health` with `healthDifference`; it no longer calls `healed()`. Comment each with the spec's reason.
+- [ ] **Step 3:** In `onInit`: `Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', ...)` (full name; see the revision note) calls `healed()` and logs `heal` against `Game.GetPlayer()`. `Observe('UseConsumableEffector', 'ActionOn' / 'RepeatedAction', ...)` logs `autoheal` only. `OnHealthUpdateEvent` keeps its guards but only logs `health` with `healthDifference`; it no longer calls `healed()`. Comment each with the spec's reason.
 - [ ] **Step 4:** Suite and `luacheck .` pass.
 - [ ] **Step 5:** Commit `feat: only heals the player triggers cost style` with `cp77stylerank-zi9`.
 

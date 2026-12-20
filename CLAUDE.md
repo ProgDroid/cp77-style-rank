@@ -51,6 +51,10 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **A hooked function can change what you read in `ObserveAfter`.** The game's own
   `DamagePipelineFinalized` turns a neutral target hostile, so read the target's state
   in an `Observe` on the same function.
+- **A scripted static function is observed by its full name**, or the hook never fires and
+  nothing says so: the name, `;`, then the parameter types with `weak<>`/`ref<>` dropped.
+  `UseHealCharge(executor : weak<GameObject>, itemID : ItemID)` is
+  `UseHealCharge;GameObjectItemID`. Instance methods take the short name.
 - **Entity hashes are 64-bit cdata:** as table keys each read is a new key. Key by
   `tostring(hash)`.
 - **`IsCrowd()` does not mean civilian.** Cops on patrol are part of the crowd too.
