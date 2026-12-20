@@ -51,10 +51,9 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 
 ## Compatibility status
 
-The mod itself was last run on game patch 1.6. Its combat hooks were confirmed on
-2.51 with `tools/style-rank-probe/` (2026-12-20), but the mod has not been run
-there. **Do not describe this mod as working on 2.x.** Findings and open
-questions are in `docs/compatibility-2x.md`.
+The mod had its first run on game patch 2.51 on 2026-12-20: one session, no errors.
+Bosses, ricochets and balance are unchecked there, so **do not describe it as fully
+working on 2.x**. Findings and open questions are in `docs/compatibility-2x.md`.
 
 ## Pushing workflow files
 

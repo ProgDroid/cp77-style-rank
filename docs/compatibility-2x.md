@@ -6,8 +6,8 @@ rewrote combat, health, perks and enemy scaling, so several of the hooks in
 `init.lua` are landing on APIs that have since moved.
 
 The combat hooks were checked in game on 2026-12-20 with the probe in
-`tools/style-rank-probe/`; see "Probe findings". The mod itself has not been run
-on 2.x yet.
+`tools/style-rank-probe/`; see "Probe findings". The mod itself had its first run
+on 2.51 the same day; see "First run of the mod".
 
 ## Where the evidence comes from, and what it is worth
 
@@ -55,14 +55,13 @@ Three short runs: the prologue, then a level 60 save twice. Script facts come fr
 - All six predicates and `GetNPCRarity()` work on NPCs. `IsBoss` and `IsVendor`
   have not been seen returning true.
 - `hitColliderTag` was `None` and `hitComponent` the same value on every hit.
-- **Landing hurt the meter; `init.lua` now ignores it** (not yet checked in game).
+- **Landing hurt the meter; `init.lua` now ignores it** (confirmed in game).
   Some landings hit V with their own `PressureWave`, which costs no health, and it
   was punished as self-damage. The game's own hit prerequisites ignore exactly this
   case by default (`ignoreSelfInflictedPressureWave` in `genericHitPrereq.script`).
   Falls that do cost health use other attacks (`Attacks.HardLanding`,
-  `VeryHardLanding`, `DeathLanding`). Their attack type is set in TweakDB, not in
-  the scripts, so it is unknown here; if it is also `PressureWave`, fall damage no
-  longer lowers style either.
+  `VeryHardLanding`, `DeathLanding`), whose attack type is set in TweakDB, not in
+  the scripts. See "First run of the mod" for how they are told apart.
 - Combat state is `1` in combat, `2` out of it and `3` in stealth (the
   `gamePSMCombat` enum). `init.lua` resets the meter on anything but `1`.
   Decided 2026-12-20: trial stealth not affecting the meter at all.
@@ -76,6 +75,25 @@ Three short runs: the prologue, then a level 60 save twice. Script facts come fr
   had `WasKillingBlow`. Shots that missed in between logged nothing.
 - `triggerMode` told `SemiAuto` and `FullAuto` apart.
 - Damage from a car lowered health without any `OnHit` on V.
+
+### First run of the mod, 2026-12-20, game 2.51, CET 1.39.2, with CPStyling
+
+One session, reported by the owner, with no errors:
+
+- The meter appears when combat starts, fills on hits and drains slowly. Normal
+  landings no longer drop it.
+- It hides in the menu, inventory and map, and comes back on closing them. It
+  ends with combat. Fast travel worked.
+- It stayed up in the scanner. Decided: hide it there. The drain carries on, as it
+  did before, because the fight does.
+- A fall that cost health did not visibly lower it. Decided: it should, mildly.
+  `init.lua` now reads `hitFlag.DealNoDamage` in `DamagePipelineFinalized`: the
+  damage system sets it on self-hits that cost nothing, so a self `PressureWave`
+  without it counts as fall damage, at half the cost of other self-damage.
+
+The last two changes were checked with stubs only. That damaging falls arrive as
+`PressureWave` is inferred: any other type except `Effect` would already have
+cost the full self-damage penalty, and no drop was noticed.
 
 ## Still needs the game
 
@@ -115,8 +133,9 @@ Run the probe; it prints each of these and collects the distinct values.
 Upstream declares `framework = '1.29.0'` while CET is at 1.39.2, and the file
 has not changed materially since December 2023.
 
-- [ ] Meter hides in menus, inventory, map, loading and scanner.
-- [ ] **Fast travel.** The previously vendored copy carried three local
+- [x] Meter hides in menus, inventory and map. Loading was not looked at on its own.
+- [ ] Meter hides in the scanner (changed after the first run).
+- [x] **Fast travel** worked without errors. The previously vendored copy carried three local
       workarounds on the `FastTravelSystem` observers that upstream does not
       have. Those are now gone. If fast travel throws in the CET console, that
       guard was load-bearing and the fix belongs upstream, not in `cet-kit/`.

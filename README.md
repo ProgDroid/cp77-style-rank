@@ -5,9 +5,9 @@ DMC/Ultrakill inspired mod that adds a Style Rank system in Cyberpunk 2077
 Click the thumbnail below to see the latest version of the mod in action
 [![Showcase of current version](https://i.ytimg.com/vi/rsPF2f2BhGY/maxresdefault.jpg)](https://www.youtube.com/watch?v=rsPF2f2BhGY)
 
-> **Status:** last tested against game patch 1.6. The game has since moved to
-> 2.x, which rewrote combat, health and perks. The combat hooks still work on
-> 2.51, but the mod itself has not been tested there. See [`docs/compatibility-2x.md`](docs/compatibility-2x.md).
+> **Status:** built for game patch 1.6. It had a first short run on 2.51 without
+> errors, but it has not been tested widely there and its balance is still the one
+> set for 1.6. See [`docs/compatibility-2x.md`](docs/compatibility-2x.md).
 
 ## Requirements
 

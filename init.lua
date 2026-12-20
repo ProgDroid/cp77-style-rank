@@ -9,6 +9,7 @@ local baseTickReduction = 3
 
 local styleHealFactor = 0.75
 local styleSelfDamageFactor = 1.5
+local styleFallDamageFactor = 0.75
 local styleExecutionFactor = 1.2
 local styleHitNpcFactor = 1.25
 local styleSurpriseFactor = 1.1
@@ -126,14 +127,16 @@ function StylishCombat.new()
         GameHUD.Initialize()
 
         GameUI.Observe(function(state)
-            local hideAndPause = StylishCombat:isActive() and
+            local inPlay = StylishCombat:isActive() and
                 (state.isDefault or state.isScanner) and
                 not state.isMenu and
                 not state.isPopup and
                 not state.isLoading
 
-            StylishCombat:setDisplay(hideAndPause)
-            StylishCombat:setPaused(not hideAndPause)
+            -- The scanner hides the meter but does not stop the drain, since the
+            -- fight carries on behind it.
+            StylishCombat:setDisplay(inPlay and not state.isScanner)
+            StylishCombat:setPaused(not inPlay)
         end)
 
         Observe('PlayerPuppet', 'OnCombatStateChanged', function(_, newState)
@@ -175,8 +178,8 @@ function StylishCombat.new()
 
             if self:IsPlayer() then
                 if event.attackData:GetInstigator():IsPlayer() then
-                    -- Landing from a jump hits V with their own pressure wave.
-                    -- The game's own hit prereqs skip this case too.
+                    -- Landing hits V with their own pressure wave. Whether it hurt
+                    -- is not known yet, so DamagePipelineFinalized handles it.
                     if event.attackData:GetAttackType() == gamedataAttackType.PressureWave then
                         return
                     end
@@ -208,6 +211,23 @@ function StylishCombat.new()
                 end
 
                 StylishCombat:dealtDamage(factor)
+            end
+        end)
+
+        -- By now the game has flagged the self-hits that cost no health, such as
+        -- normal landings. A pressure wave without that flag is fall damage.
+        ObserveAfter('ScriptedPuppet', 'DamagePipelineFinalized', function(self, event)
+            if self == nil or
+                event == nil or
+                event.attackData == nil or
+                event.attackData:GetAttackType() ~= gamedataAttackType.PressureWave or
+                event.attackData:HasFlag(hitFlag.DealNoDamage) or
+                event.attackData:GetInstigator() == nil then
+                    return
+            end
+
+            if self:IsPlayer() and event.attackData:GetInstigator():IsPlayer() then
+                StylishCombat:tookDamage(styleFallDamageFactor)
             end
         end)
 
@@ -404,7 +424,7 @@ end
 
 function StylishCombat:start()
     self:setActive(true)
-    self:setDisplay(true)
+    self:setDisplay(not GameUI.IsScanner())
     self:setPaused(false)
 end
 
