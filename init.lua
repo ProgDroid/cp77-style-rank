@@ -1,5 +1,6 @@
 local GameHUD = require("cet-kit/GameHUD")
 local GameUI = require("cet-kit/GameUI")
+local Meter = require("meter")
 
 local styleRankMax = 6
 
@@ -48,29 +49,6 @@ local styleTitles = {
     "SMOKIN' SEXY STYLE"
 }
 
-local styleBackgroundColours = {
-    "#000000", -- Dull
-    "#0c1817", -- Competent
-    "#256265", -- Badass
-    "#411312", -- Amazing
-    "#655519", -- Super
-    "#655519", -- Shmoovin'
-    "#655519", -- SMOKIN' SEXY STYLE
-}
-
--- Every meter starts on the Dull pair, so the fill has to stand out from its
--- background there too, or the bar looks stuck until the first rank up.
-local styleColours = {
-    "#6b7c93", -- Dull
-    "#3f8a87", -- Competent
-    "#5ef6ff", -- Badass
-    "#db433f", -- Amazing
-    "#ffd740", -- Super
-    "#ffe340", -- Shmoovin'
-    "#fffc40", -- SMOKIN' SEXY STYLE
-}
-
-
 local styleMessages = {
     "You've done poorly",           -- Dull
     "You've done OK",               -- Competent
@@ -92,9 +70,7 @@ local styleDisses = {
 local StyleRank = {
     rank = 0,
     title = styleTitles[1],
-    message = styleMessages[1],
-    background = styleBackgroundColours[1],
-    colour = styleColours[1]
+    message = styleMessages[1]
 }
 
 local StylishCombat = {
@@ -104,28 +80,12 @@ local StylishCombat = {
     styleRankPercentage = 0,
     repetitionModifier = 1,
     styleRank = StyleRank,
+    meter = Meter.new(),
     paused = false
 }
 
--- CP Styling supplies the ImGui theming the meter is drawn with. It is a separate
--- mod, so it may simply not be installed; `enabled` keeps us dormant if so rather
--- than erroring on every frame.
-local CPS
-local enabled = false
-
 function StylishCombat.new()
     registerForEvent("onInit", function ()
-        local styling = GetMod("CPStyling")
-
-        if styling == nil then
-            print("[Style Rank] CP Styling is not installed, so Style Rank will stay disabled.")
-            print("[Style Rank] See the Requirements section of the Style Rank README.")
-            return
-        end
-
-        CPS = styling:New()
-        enabled = true
-
         GameHUD.Initialize()
 
         GameUI.Observe(function(state)
@@ -250,70 +210,17 @@ function StylishCombat.new()
     end)
 
     registerForEvent("onDraw", function()
-        if not enabled or not StylishCombat:isDisplaying() then return end
-
-        local screenWidth, screenHeight = GetDisplayResolution()
-        local width  = 420 * (screenWidth / 3440)
-        local height = 100 * (screenHeight / 1440)
-
-        local positionX = screenWidth - (width * 1.20)
-        local positionY = screenHeight * 0.85 * 0.5
-
-        ImGui.SetNextWindowPos(positionX, positionY, ImGuiCond.Always)
-        ImGui.SetNextWindowSize(width, height, ImGuiCond.Appearing)
-
-        CPS:setThemeBegin()
-
-        local windowFlags = ImGuiWindowFlags.NoResize
-            + ImGuiWindowFlags.NoMove
-            + ImGuiWindowFlags.NoTitleBar
-            + ImGuiWindowFlags.NoScrollbar
-            + ImGuiWindowFlags.NoBackground
-
-        if ImGui.Begin("Style Ranking", true, windowFlags) then
-            local fontScale = 2 + (StylishCombat.styleRank.rank * 0.2)
-            ImGui.SetWindowFontScale(fontScale)
-
-            local text = StylishCombat.styleRank.title
-
-            local textSizeX, textSizeY = ImGui.CalcTextSize(text)
-
-            height = height + textSizeY
-
-            ImGui.SetCursorPos((width - textSizeX) * 0.5, 0)
-
-            -- Label
-            CPS.colorBegin("Text", 0xFF4CFFFF)
-
-            ImGui.Text(text)
-
-            CPS.colorEnd(1)
-
-            CPS.styleBegin("FrameRounding", 13)
-
-            CPS.colorBegin("FrameBg", StylishCombat.styleRank.background)
-            CPS.colorBegin("PlotHistogram", StylishCombat.styleRank.colour)
-
-            ImGui.SetCursorPos(0, ImGui.GetFontSize() * 1.6)
-
-            ImGui.ProgressBar(StylishCombat.styleRankPercentage * 0.01, width, height - (ImGui.GetFontSize() * 1.6), "")
-
-            -- count must match the number of pushes above
-            CPS.colorEnd(2)
-            CPS.styleEnd(1)
-
-            ImGui.SetWindowFontScale(1)
+        if StylishCombat:isDisplaying() then
+            StylishCombat.meter:draw(StylishCombat.styleRank.rank, StylishCombat.styleRank.title)
         end
-
-        ImGui.End()
-
-        CPS:setThemeEnd()
     end)
 
     registerForEvent('onUpdate', function(delta)
-        if enabled and StylishCombat:isActive() and not StylishCombat:isPaused() then
+        if StylishCombat:isActive() and not StylishCombat:isPaused() then
             StylishCombat:tick(delta)
         end
+
+        StylishCombat.meter:update(delta, StylishCombat.styleRankPercentage, StylishCombat:isDisplaying())
     end)
 
     return StylishCombat
@@ -322,8 +229,6 @@ end
 function StylishCombat:setRankValues()
     self.styleRank.title = styleTitles[self.styleRank.rank + 1]
     self.styleRank.message = styleMessages[self.styleRank.rank + 1]
-    self.styleRank.background = styleBackgroundColours[self.styleRank.rank + 1]
-    self.styleRank.colour = styleColours[self.styleRank.rank + 1]
 end
 
 function StylishCombat:nextRank()
@@ -349,6 +254,7 @@ end
 
 function StylishCombat:resetStyleMeter()
     self.styleRankPercentage = 0
+    self.meter:reset()
     self:setDisplay(false)
 end
 
@@ -358,6 +264,7 @@ function StylishCombat:reduceStyle(amount)
     if self.styleRankPercentage < 0 then
         if self:previousRank() then
             self.styleRankPercentage = self.styleRankPercentage + 100
+            self.meter:rankDown()
         else
             self.styleRankPercentage = 0
         end
@@ -370,6 +277,7 @@ function StylishCombat:increaseStyle(amount)
     if self.styleRankPercentage > 100 then
         if self:nextRank() then
             self.styleRankPercentage = self.styleRankPercentage - 100
+            self.meter:rankUp()
             GameHUD.ShowMessage(self.styleRank.title)
         else
             self.styleRankPercentage = 100
@@ -383,10 +291,12 @@ end
 
 function StylishCombat:tookDamage(factor)
     self:reduceStyle(self:baseDecrease() * factor)
+    self.meter:hurt()
 end
 
 function StylishCombat:dealtDamage(factor)
     self:increaseStyle(self:baseIncrease() * factor)
+    self.meter:hit()
 end
 
 function StylishCombat:hitNPC()

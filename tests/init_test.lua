@@ -1,0 +1,175 @@
+-- Loads the real init.lua with the game stubbed, then fires the hooks it registered.
+
+local stub = require("tests/imgui_stub")
+
+local root = package.path:match("^(.*)/%?%.lua")
+local tests = {}
+
+local HERO, GANGER = "hero", "ganger"
+local GUN, PRESSURE_WAVE = 3, 8
+
+-- A fresh copy of the mod, already past onInit.
+local function loadMod()
+    local game = { events = {}, hooks = {}, warnings = {}, messages = {} }
+
+    package.loaded["cet-kit/GameHUD"] = {
+        Initialize = function() end,
+        ShowWarning = function(text) table.insert(game.warnings, text) end,
+        ShowMessage = function(text) table.insert(game.messages, text) end,
+    }
+    package.loaded["cet-kit/GameUI"] = {
+        Observe = function(callback) game.ui = callback end,
+        IsScanner = function() return false end,
+    }
+    registerForEvent = function(name, callback) game.events[name] = callback end
+    Observe = function(_, name, callback) game.hooks[name] = callback end
+    ObserveAfter = Observe
+    GetMod = function(name) error("asked for another mod: " .. name) end
+    gamedataAttackType = { Effect = 2, PressureWave = PRESSURE_WAVE }
+    hitFlag = { DealNoDamage = 1 }
+    entEntity = { GetEntityID = function(entity) return { hash = entity.kind } end }
+    Game = { GetPlayer = function() return { kind = HERO } end }
+    GetDisplayResolution = function() return 3440, 1440 end
+    ImGui, game.drawn = stub.new()
+    ImGuiWindowFlags, ImGuiCond = stub.windowFlags, stub.cond
+
+    game.mod = assert(loadfile(root .. "/init.lua"))()
+    game.events.onInit()
+    return game
+end
+
+local function entity(kind)
+    return {
+        kind = kind,
+        IsPlayer = function() return kind == HERO end,
+        IsDead = function() return false end,
+        IsVendor = function() return false end,
+        IsCrowd = function() return false end,
+        IsHostile = function() return true end,
+        IsBoss = function() return false end,
+        IsIncapacitated = function() return false end,
+    }
+end
+
+local function attack(by, attackType, harmless)
+    return {
+        attackData = {
+            GetAttackType = function() return attackType end,
+            GetInstigator = function() return entity(by) end,
+            HasFlag = function() return harmless == true end,
+        },
+    }
+end
+
+local function fight(rank, percentage)
+    local game = loadMod()
+    game.hooks.OnCombatStateChanged(nil, 1)
+    for _ = 1, rank or 0 do game.mod:nextRank() end
+    game.mod.styleRankPercentage = percentage or 50
+    return game
+end
+
+local function near(got, want)
+    assert(math.abs(got - want) < 1e-6, ("got %s, wanted %s"):format(tostring(got), want))
+end
+
+function tests.works_without_other_mods()
+    local game = loadMod()
+    game.events.onDraw()
+    assert(#game.drawn.shapes == 0, "drew outside combat")
+    game.hooks.OnCombatStateChanged(nil, 1)
+    game.events.onUpdate(1 / 60)
+    game.events.onDraw()
+    assert(#game.drawn.shapes >= 20, "nothing was drawn in combat")
+end
+
+function tests.dealing_damage_tears()
+    local game = fight()
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 71)
+    assert(game.mod.meter.hitFx == 1 and game.mod.meter.slam == 0)
+end
+
+function tests.rank_up_slams()
+    local game = fight(0, 95)
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    assert(game.mod.styleRank.rank == 1 and game.mod.meter.slam == 1)
+    near(game.mod.styleRankPercentage, 16)
+    assert(game.messages[1] == "Competent", "the game's own message is gone")
+end
+
+function tests.no_slam_at_the_top()
+    local game = fight(6, 100)
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 100)
+    assert(game.mod.meter.slam == 0 and game.mod.meter.hitFx == 1)
+end
+
+function tests.being_hit_shakes()
+    local game = fight()
+    game.hooks.OnHit(entity(HERO), attack(GANGER, GUN))
+    near(game.mod.styleRankPercentage, 38)
+    assert(game.mod.meter.shake == 1 and game.mod.meter.hitFx == 0)
+end
+
+function tests.fall_damage_shakes()
+    local game = fight()
+    game.hooks.DamagePipelineFinalized(entity(HERO), attack(HERO, PRESSURE_WAVE))
+    near(game.mod.styleRankPercentage, 41)
+    assert(game.mod.meter.shake == 1)
+end
+
+function tests.harmless_landing_does_nothing()
+    local game = fight()
+    game.hooks.OnHit(entity(HERO), attack(HERO, PRESSURE_WAVE, true))
+    game.hooks.DamagePipelineFinalized(entity(HERO), attack(HERO, PRESSURE_WAVE, true))
+    near(game.mod.styleRankPercentage, 50)
+    assert(game.mod.meter.shake == 0)
+end
+
+function tests.drain_and_heals_do_not_shake()
+    local game = fight()
+    game.events.onUpdate(0.1)
+    near(game.mod.styleRankPercentage, 49.7)
+    game.hooks.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
+    near(game.mod.styleRankPercentage, 40.7)
+    assert(game.mod.meter.shake == 0 and game.mod.meter:tear() == 0)
+end
+
+function tests.drain_rank_down_has_no_slam()
+    local game = fight(2, 0.01)
+    game.events.onUpdate(1 / 60)
+    assert(game.mod.styleRank.rank == 1 and game.mod.meter.slam == 0)
+    assert(game.mod.meter.level > 90, "the new letter starts full")
+end
+
+function tests.level_follows_the_score()
+    local game = fight(0, 80)
+    for _ = 1, 30 do game.events.onUpdate(1 / 60) end
+    assert(math.abs(game.mod.meter.level - game.mod.styleRankPercentage) < 2)
+end
+
+function tests.hiding_mid_slam_comes_back_calm()
+    local game = fight(0, 95)
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    game.ui({ isScanner = true })
+    game.events.onUpdate(1 / 60)
+    game.events.onDraw()
+    assert(#game.drawn.shapes == 0, "drew in the scanner")
+    game.ui({ isDefault = true })
+    assert(game.mod.meter:tear() == 0)
+    near(game.mod.meter.level, game.mod.styleRankPercentage)
+end
+
+function tests.combat_end_resets()
+    local game = fight(3, 60)
+    game.events.onUpdate(1 / 60)
+    game.hooks.OnCombatStateChanged(nil, 2)
+    assert(game.mod.meter.level == 0 and game.mod.styleRank.rank == 0)
+    assert(game.warnings[#game.warnings] == "You've done great")
+    game.events.onUpdate(1 / 60)
+    game.events.onDraw()
+    assert(#game.drawn.shapes == 0)
+end
+
+return tests

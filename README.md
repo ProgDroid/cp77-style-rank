@@ -13,9 +13,6 @@ Click the thumbnail below to see the latest version of the mod in action
 
 - A copy of Cyberpunk 2077
 - [Cyber Engine Tweaks](https://github.com/yamashi/CyberEngineTweaks)
-- [CPStyling](https://www.nexusmods.com/cyberpunk2077/mods/1718) — supplies the
-  ImGui theming the meter is drawn with. Without it the mod logs a message and
-  stays disabled rather than loading.
 
 ## Installation
 
@@ -54,6 +51,15 @@ Fixes belong upstream; then re-pin.
 the combat hooks actually receive on the patch you are running. It exists to
 answer the open questions in [`docs/compatibility-2x.md`](docs/compatibility-2x.md)
 with observed values rather than guesses. It changes nothing in game.
+
+### Tests
+
+```sh
+uv run --no-project --with lupa==2.9 python tests/run.py
+```
+
+They run the mod on LuaJIT with the game stubbed, so they check its own logic,
+not how the game behaves. The command needs [uv](https://docs.astral.sh/uv/).
 
 ### Linting
 

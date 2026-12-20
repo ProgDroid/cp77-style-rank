@@ -5,17 +5,17 @@ metadata:
   type: project
 ---
 
-The scoring logic in `init.lua` runs fine outside the game. Used on 2026-12-20 to
-reproduce the landing bug before fixing it. No Lua interpreter was on PATH, but
-`pip install lupa` in a throwaway venv brings LuaJIT 2.1 (`import lupa.luajit21`),
-the same dialect CET uses.
+The scoring logic in `init.lua` runs fine outside the game. First used on 2026-12-20
+to reproduce the landing bug; committed as `tests/` the same day, with the command in
+`CLAUDE.md`. No Lua interpreter was on PATH, but Python's `lupa` brings LuaJIT 2.1
+(`import lupa.luajit21`), the same dialect CET uses.
 
-Recipe: define the stubs, `loadstring` the real file, then call the captured hooks.
+How `tests/init_test.lua` does it: define the stubs, `loadstring` the real file, then call the captured hooks.
 
 - `package.loaded["cet-kit/GameHUD"]` and `["cet-kit/GameUI"]`: tables of no-ops
   (`Initialize`, `ShowWarning`, `ShowMessage`; `Observe`).
-- `GetMod` returns a table whose `New` returns `{}`, or the mod stays disabled.
-- `registerForEvent` runs the callback at once for `onInit` and ignores the rest.
+- `GetMod` raises: the mod needs no other mod since the new meter.
+- `registerForEvent` keeps the callbacks; the test calls `onInit`, `onUpdate`, `onDraw`.
 - `Observe(class, name, fn)` stores `fn` by name: that is how a test fires `OnHit`.
 - `gamedataAttackType`: a plain table of the members used.
 - The file returns the `StylishCombat` object. Per case: `start()`, `resetRank()`,

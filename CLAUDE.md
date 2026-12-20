@@ -1,21 +1,21 @@
 # Style Rank
 
 A Cyber Engine Tweaks mod for Cyberpunk 2077. Lua on LuaJIT (5.1 semantics),
-loaded by CET at runtime. There is no committed test harness, so CI is static
-analysis plus checksums. The scoring logic can still be run outside the game, on
-LuaJIT with the CET API stubbed (recipe in
-`.claude/memory/run-init-lua-outside-the-game.md`): do that for scoring changes.
-Only the game proves what the game sends.
+loaded by CET at runtime. `tests/` runs the real `init.lua` and `meter.lua` on
+LuaJIT with the CET API stubbed (background in
+`.claude/memory/run-init-lua-outside-the-game.md`): add a failing test first for any
+change to scoring or drawing. Only the game proves what the game sends.
 
 ## Before pushing
 
 ```sh
+uv run --no-project --with lupa==2.9 python tests/run.py
 luacheck .
 shellcheck scripts/update-deps.sh
 ./scripts/update-deps.sh --check
 ```
 
-All three run in CI.
+All four run in CI.
 
 ## Decision records
 
@@ -37,8 +37,8 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **Globals are shared across every installed CET mod.** Declare everything
   `local`. A bare assignment leaks into other people's mods.
 - **`GetMod()` only resolves during `onInit` or later**, and returns nil if the
-  dependency is absent. CPStyling is a hard dependency; guard it rather than
-  indexing it, and gate the per-frame handlers on the result.
+  dependency is absent. The mod needs no other mod today. If that changes, guard the
+  result rather than indexing it, and gate the per-frame handlers on it.
 - **Observing `PlayerPuppet.OnHit` also catches NPCs**, because CET resolves it
   to the inherited `ScriptedPuppet::OnHit`. The scoring depends on this — `self`
   is not always the player.

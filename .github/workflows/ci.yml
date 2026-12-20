@@ -21,6 +21,21 @@ jobs:
       - name: Run luacheck
         run: luacheck .
 
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # lupa brings LuaJIT, the Lua that Cyber Engine Tweaks uses.
+      - name: Run tests on LuaJIT
+        run: |
+          pip install lupa==2.9
+          python tests/run.py
+
   shell:
     name: Lint shell
     runs-on: ubuntu-latest
