@@ -155,6 +155,8 @@ function StylishCombat.new()
                     return
                 end
 
+                -- The crowd includes cops on patrol. The owner wants shooting them to cost
+                -- style too (2026-12-20); cops who come after V are not crowd, and pay.
                 if self:IsVendor() or self:IsCrowd() then
                     StylishCombat:hitNPC()
                     return
