@@ -166,10 +166,10 @@ Run the probe; it prints each of these and collects the distinct values.
 
 ### Heals the player triggers, added 2026-12-20
 
-- [ ] `Observe('ItemActionsHelper', 'UseHealCharge', ...)` fires when V uses a healing item. It is
-      a scripted static function observed by its short name; CET's patch notes say a scripted
-      static "should" be named in full. If `hits.log` shows `health` lines and no `heal` line after
-      using an item, try the full name, and until then heals cost nothing.
+- [ ] `Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', ...)` fires when V uses a
+      healing item. CET observes a scripted static only by its full name; this one is worked out
+      from CET's own examples, not looked up in NativeDB. If `hits.log` shows `health` lines and no
+      `heal` line after using an item, the name is wrong, and until it is fixed heals cost nothing.
 - [ ] `UseConsumableEffector.ActionOn` / `RepeatedAction` (`autoheal` in the log): which automatic
       heals go through it. Logged only.
 
@@ -177,8 +177,9 @@ Run the probe; it prints each of these and collects the distinct values.
 
 - [ ] `attackData:GetWeapon()` and `weapon:GetItemID()` with `ItemID.GetTDBID`: the log's `weapon=`
       field should read `item:<hash>:<length>`, the same for every hit with one gun, also after
-      holstering it and drawing it again. `entity:` means the item could not be read; no field means
-      no weapon (grenades are expected to show none).
+      holstering it and drawing it again. `entity:` means the item could not be read, `?` that the
+      weapon could not be read at all (repetition is then off); no field means no weapon (grenades
+      are expected to show none).
 
 ### `PlayerPuppet::OnCombatStateChanged`
 

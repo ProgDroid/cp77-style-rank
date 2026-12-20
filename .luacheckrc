@@ -56,3 +56,15 @@ files["tests/"] = {
         "ItemID", "registerForEvent",
     },
 }
+
+-- The balance simulation stubs the game the same way, and is handed ROOT by sim.py.
+files["tools/balance-sim/"] = {
+    globals = {
+        "io",
+        "Game", "GetDisplayResolution", "ImGui", "ImGuiCond", "ImGuiWindowFlags",
+        "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "gamedataNPCHighLevelState", "hitFlag",
+        "registerForEvent",
+    },
+    read_globals = { "ROOT" },
+    max_line_length = false,
+}

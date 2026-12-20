@@ -35,14 +35,17 @@ consumable state machine (`consumableTransitions.script`, the use animation) to 
 input. Which perks or cyberware use that effector is not in the scripts. The red-team review caught
 this; the first draft observed `CompleteAction` and would have charged those automatic heals.
 
-**Rule:** observe the static `ItemActionsHelper.UseHealCharge` (CET can observe static functions;
-the callback gets no `self`). Each call costs what a heal costs today (0.75 of being hit), and does
+**Rule:** observe the static `ItemActionsHelper.UseHealCharge` by its full name,
+`UseHealCharge;GameObjectItemID` (CET observes a scripted static only by its full name: the name,
+then its parameters' types, as in its own example `IsSwimming;PlayerPuppet` for
+`IsSwimming(player : weak<PlayerPuppet>)`; the callback gets no `self`). The plan review caught that
+the short name would not fire. Each call costs what a heal costs today (0.75 of being hit), and does
 not count towards the once-a-second limit. A rise in health costs nothing by itself. The temporary
 hit log records each call (`heal`), each automatic use through the effector (`autoheal`), and each
 rise in health above 1 (`health`), so one session shows which of them reach CET.
 
-**Failure mode:** if CET never fires the hook (for example because a scripted static needs its full
-name), heals cost nothing. That is the safer mistake, and the log shows it as `health` lines with no
+**Failure mode:** if CET never fires the hook (for example because the full name is spelled
+differently), heals cost nothing. That is the safer mistake, and the log shows it as `health` lines with no
 `heal` line.
 
 **Left out:** the old inhalers and injectors (`Items.Old_Inhaler`, `Items.Old_Injector`) go through
@@ -70,9 +73,11 @@ gentler one.
   the fraction of a second that passed. A shotgun blast is one hit; 3 s of spraying is about 3.
 - The precision bonus multiplies the reduced pay. Takedowns, civilian costs and being hit are not
   affected.
-- The weapon is `attackData:GetWeapon()` (`attackData.script`), told apart by its item
-  (`GetItemID()`), so that drawing it again is not a fresh weapon; its entity hash is the fallback.
-  When neither can be read, the hit pays in full and the count is left as it was. Grenades report
+- The weapon is `attackData:GetWeapon()` (`attackData.script`), told apart by its item record
+  (`ItemID.GetTDBID(weapon:GetItemID())`), so that drawing it again is not a fresh weapon; its
+  entity hash is the fallback. Two copies of one gun model therefore count as one weapon, which is
+  how a player sees it. When neither can be read, the hit pays in full, the count is left as it
+  was, and the log shows `weapon=?`. Grenades report
   no weapon (`WeaponGrenade` is not a `WeaponObject`), so they always pay in full; they are limited
   anyway.
 - The count starts again with each fight.
@@ -91,6 +96,8 @@ hit taken every 5 s; automatic fire 3.3 s on, 2 s reload; all assumed):
 | Any of these, switching weapons every 5 hits or each magazine | | unchanged |
 
 The traced fight has only 8 hits, so it never reaches the first reduced hit; it says nothing about
-faster fights. Precision still beats spraying.
+faster fights. Precision still beats spraying. The simulation is `tools/balance-sim/`; rerun it
+after any change to the amounts.
 
-Review: `../reviews/2026-12-20-civilians-heals-repetition-design-redteam.md`.
+Reviews: `../reviews/2026-12-20-civilians-heals-repetition-design-redteam.md`,
+`../reviews/2026-12-20-civilians-heals-repetition-plan-redteam.md`.
