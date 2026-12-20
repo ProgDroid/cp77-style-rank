@@ -93,7 +93,8 @@ The scoring:
   version of this mod there uses.
 - A full screenshot is the quickest way to report something about the look. The meter can now be drawn over
   it without starting the game.
-- The planned work is in Beads: `bd ready` shows what can start now.
+- The planned work is in Beads: `bd ready` shows what can start now. One question waits for you there:
+  whether an enemy you wore down should pay a takedown when something else finishes it.
 - Balance changes can now be tried outside the game: `tools/balance-sim/` runs the mod's real scoring
   through a set of made-up fights and prints the rank each reaches.
 
