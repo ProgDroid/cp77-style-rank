@@ -1,9 +1,9 @@
 # NEXT
 
 ## Where we are
-The meter has its new look: one big letter per rank, from D to SSS, that fills up as you score. It is
-installed in your game, but nobody has seen it there yet. So far it has only run outside the game.
-The mod no longer needs CPStyling, and CPStyling is gone from the game's mods folder.
+The new meter works in the game and you like the look: one big letter per rank, from D to SSS, that fills
+up as you score. It now lines up with the minimap and stays clear of the quest text. The mod no longer
+needs CPStyling.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -17,16 +17,15 @@ ghosts, and getting hit shakes it. Normal landings are free. It hides in menus a
 the scanner it keeps draining.
 
 ## Try this
-1. Start the game. A small extra mod, the rank tour, runs through all seven letters on its own, about
-   four seconds each, with a few hits and one shake. Look at it in a dark place and in daylight.
-2. Close the game and delete the folder `style-rank-tour` from the game's mods folder.
-3. Start the game again and get into a fight. That is the real meter.
+1. Close the game and start it again, so that it loads the latest version.
+2. Track a quest with a lot of text, or several goals, and get into a fight. The letter should sit below
+   the text, or to the left of it when the text is very long.
 
 ## Things you might notice
-- The tour shows whether or not you are fighting. It is only there to show the letters.
+- The meter can change place when the quest text changes. That is on purpose.
+- Shooting a patrol cop costs style, like a civilian. You chose that. Cops who come after you do pay.
 - In a fast burst, some hits do not tear the letter. They still score. That is on purpose, or automatic
   weapons would keep it torn all the time.
-- On the jump to SS or SSS the letters start partly off the right edge, for a blink.
 - The title under the letter is in a plain, slightly soft font. A mod cannot load its own.
 - Entering stealth still wipes your rank. You chose to trial stealth not affecting the meter at all.
 - Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
@@ -36,7 +35,8 @@ the scanner it keeps draining.
 
 ## Tell me if
 - The letters look blurry, or show thin lines or gaps between their parts.
-- The size or the place is wrong, or the letter is hard to read in daylight.
+- The letter covers the quest text, the button hints or anything else.
+- The letter is hard to read in daylight.
 - The game stutters when you rank up or land many hits.
 - The tearing is too much or too little.
 - The meter ever stays away after you close the scanner. It happened once, after reloading the mods
@@ -44,16 +44,21 @@ the scanner it keeps draining.
 - The meter shows up while the quickhack list is open. I suspect it can.
 
 ## Housekeeping
-- Delete `style-rank-tour` from the game's mods folder once you have seen it. `trace.log` in the mod's
-  folder can go too.
+- With the game closed, delete `style-rank-tour` and `style-rank-ruler` from the game's mods folder. Both
+  are leftovers that do nothing. `trace.log` in the mod's folder can go too.
 - Your 2024 mods are still set aside in the game folder, with their own copy of CPStyling, which the old
   version of this mod there uses.
 - The planned work is in Beads: `bd ready` shows what can start now.
 
 ## Known rough edges
-- Not checked on 2.x: ricochets, real bosses, and the new look.
+- Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
+- The meter's place was only measured at 3440x1440.
+- Style from hitting an enemy outside a fight never fades, so it can carry over into the next fight.
 
 ## Feedback log
+- 2026-12-20: The new look is really good. It covered the quest text and lined up with nothing; moved, and
+  the new place was confirmed with two lines of quest text. Starting a fight by shooting a normal enemy
+  gives style straight away. Decided: shooting cops keeps costing style.
 - 2026-12-20: The last change was fine. Picked the new look: the letter itself fills up, with red and cyan
   ghosts and tearing only on hits and rank ups.
 - 2026-12-20: The bar did not seem to go up, and once did not return after the scanner. After brighter
