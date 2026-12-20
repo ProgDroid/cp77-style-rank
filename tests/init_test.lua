@@ -10,7 +10,7 @@ local GUN, PRESSURE_WAVE = 3, 8
 
 -- A fresh copy of the mod, already past onInit.
 local function loadMod()
-    local game = { events = {}, hooks = {}, warnings = {}, messages = {}, printed = {} }
+    local game = { events = {}, hooks = {}, warnings = {}, messages = {}, printed = {}, around = {} }
 
     package.loaded["cet-kit/GameHUD"] = {
         Initialize = function() end,
@@ -21,7 +21,7 @@ local function loadMod()
         Observe = function(callback) game.ui = callback end,
         IsScanner = function() return false end,
     }
-    package.loaded["quest_tracker"] = nil
+    package.loaded["quest_tracker"], package.loaded["enemies"] = nil, nil
     registerForEvent = function(name, callback) game.events[name] = callback end
     Observe = function(_, name, callback) game.hooks[name] = callback end
     ObserveAfter = Observe
@@ -29,7 +29,9 @@ local function loadMod()
     gamedataAttackType = { Effect = 2, PressureWave = PRESSURE_WAVE }
     hitFlag = { DealNoDamage = 1 }
     entEntity = { GetEntityID = function(entity) return { hash = entity.kind } end }
-    Game = { GetPlayer = function() return { kind = HERO } end }
+    gamedataNPCHighLevelState = { Alerted = "alerted", Combat = "combat", Relaxed = "relaxed" }
+    local hero = { kind = HERO, GetNPCsAroundObject = function() return game.around end }
+    Game = { GetPlayer = function() return hero end }
     GetDisplayResolution = function() return 3440, 1440 end
     inkWidgetRef = { Get = function(ref) return ref.widget end }
     print = function(text) table.insert(game.printed, text) end
@@ -226,6 +228,69 @@ function tests.being_found_again_continues_the_fight()
     game.hooks.OnCombatStateChanged(nil, 1)
     assert(game.mod.styleRank.rank == 3 and game.mod:isDisplaying())
     assert(#game.warnings == 1, "the opening message was shown again")
+end
+
+local function someone(state, friendly)
+    return {
+        IsActive = function() return true end,
+        IsHostile = function() return not friendly end,
+        GetHighLevelStateFromBlackboard = function() return state end,
+    }
+end
+
+-- A fight V has just slipped out of, or won, while crouched.
+local function hidden(around)
+    local game = fight(3, 90)
+    game.around = around
+    game.hooks.OnCombatStateChanged(nil, 3)
+    return game
+end
+
+function tests.a_fight_won_while_crouched_ends()
+    local game = hidden({})
+    wait(game, 1.5)
+    assert(not game.mod:isDisplaying() and not game.mod:isActive(), "the letter stayed")
+    assert(game.mod.styleRank.rank == 0)
+    game.hooks.OnCombatStateChanged(nil, 2) -- V stands up
+    assert(#game.warnings == 2 and game.warnings[2] == "You've done great", "one closing message")
+end
+
+function tests.the_letter_stays_while_enemies_search()
+    for _, state in ipairs({ "alerted", "combat" }) do
+        local game = hidden({ someone("relaxed"), someone(state) })
+        wait(game, 3)
+        assert(game.mod:isDisplaying() and game.mod.styleRank.rank == 3, state)
+    end
+end
+
+function tests.the_fight_ends_when_they_give_up()
+    local game = hidden({ someone("alerted") })
+    wait(game, 2)
+    game.around = { someone("relaxed") }
+    wait(game, 1.5)
+    assert(not game.mod:isDisplaying())
+end
+
+function tests.only_living_enemies_keep_a_fight_going()
+    local down = someone("alerted")
+    down.IsActive = function() return false end
+    local game = hidden({ down, someone("alerted", true) })
+    wait(game, 1.5)
+    assert(not game.mod:isDisplaying())
+end
+
+function tests.found_again_stops_the_search_check()
+    local game = hidden({ someone("alerted") })
+    game.hooks.OnCombatStateChanged(nil, 1)
+    game.around = {}
+    wait(game, 3)
+    assert(game.mod:isDisplaying(), "ended a running fight")
+end
+
+function tests.unreadable_enemies_end_the_fight_and_say_so()
+    local game = hidden({ {} })
+    wait(game, 1.5)
+    assert(not game.mod:isDisplaying() and #game.printed == 1)
 end
 
 function tests.leaving_stealth_ends_the_fight()

@@ -1,3 +1,4 @@
+local Enemies = require("enemies")
 local GameHUD = require("cet-kit/GameHUD")
 local GameUI = require("cet-kit/GameUI")
 local Meter = require("meter")
@@ -16,6 +17,10 @@ local openingStyleDuration = 5
 -- The values of the game's PlayerCombatState that matter here. Stealth means crouched
 -- with no enemy tracking V; crouching in the middle of a fight is still combat.
 local combatState = { inCombat = 1, outOfCombat = 2, stealth = 3 }
+
+-- Seconds between checks for enemies still searching for V in stealth. The first check
+-- waits too, so that the enemies have settled into searching.
+local searchCheckInterval = 1
 
 local styleHealFactor = 0.75
 local styleSelfDamageFactor = 1.5
@@ -89,6 +94,8 @@ local StylishCombat = {
     styleRankPercentage = 0,
     repetitionModifier = 1,
     sinceDealtDamage = 0,
+    hidden = false,
+    sinceSearchCheck = 0,
     styleRank = StyleRank,
     meter = Meter.new(),
     paused = false
@@ -113,8 +120,9 @@ function StylishCombat.new()
         end)
 
         Observe('PlayerPuppet', 'OnCombatStateChanged', function(_, newState)
-            -- On trial since 2026-12-20: stealth neither ends a fight nor starts one.
+            -- Stealth neither starts a fight nor ends one that enemies have not given up on.
             if newState == combatState.stealth then
+                StylishCombat:hide()
                 return
             end
 
@@ -128,11 +136,11 @@ function StylishCombat.new()
                 return
             end
 
-            if StylishCombat:isActive() and newState == combatState.outOfCombat then
-                GameHUD.ShowWarning(StylishCombat.styleRank.message, styleEndMessageDuration)
+            if newState == combatState.outOfCombat then
+                StylishCombat:finish()
+            else
+                StylishCombat:reset()
             end
-
-            StylishCombat:reset()
         end)
 
         Observe('PlayerPuppet', 'OnDeath', function()
@@ -335,7 +343,22 @@ function StylishCombat:baseDecrease()
     return basePercentageDecrease + self.styleRank.rank
 end
 
+-- Ends the fight, with the closing message if there was one.
+function StylishCombat:finish()
+    if self:isActive() then
+        GameHUD.ShowWarning(self.styleRank.message, styleEndMessageDuration)
+    end
+
+    self:reset()
+end
+
+function StylishCombat:hide()
+    self.hidden = true
+    self.sinceSearchCheck = 0
+end
+
 function StylishCombat:reset()
+    self.hidden = false
     self:setActive(false)
     self:setDisplay(false)
     self:resetStyleMeter()
@@ -359,6 +382,7 @@ function StylishCombat:isActive()
 end
 
 function StylishCombat:start()
+    self.hidden = false
     self:setActive(true)
     self:setDisplay(not GameUI.IsScanner())
     self:setPaused(false)
@@ -370,6 +394,22 @@ end
 
 function StylishCombat:tick(delta)
     self:reduceStyle(delta * self:baseTickReduction())
+
+    if self.hidden then
+        self:checkForSearch(delta)
+    end
+end
+
+function StylishCombat:checkForSearch(delta)
+    self.sinceSearchCheck = self.sinceSearchCheck + delta
+
+    if self.sinceSearchCheck >= searchCheckInterval then
+        self.sinceSearchCheck = 0
+
+        if not Enemies.areSearching() then
+            self:finish()
+        end
+    end
 end
 
 function StylishCombat:forgetOldStyle(delta)

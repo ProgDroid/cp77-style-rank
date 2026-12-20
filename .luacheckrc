@@ -39,6 +39,7 @@ read_globals = {
     "entEntity",
     "inkWidgetRef",
     "gamedataAttackType",
+    "gamedataNPCHighLevelState",
     "hitFlag",
 
     -- Logging
@@ -49,6 +50,7 @@ read_globals = {
 files["tests/"] = {
     globals = {
         "Game", "GetDisplayResolution", "GetMod", "ImGui", "ImGuiCond", "ImGuiWindowFlags",
-        "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "hitFlag", "registerForEvent",
+        "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "gamedataNPCHighLevelState", "hitFlag",
+        "registerForEvent",
     },
 }

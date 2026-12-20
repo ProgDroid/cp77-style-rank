@@ -64,11 +64,18 @@ Three short runs: the prologue, then a level 60 save twice. Script facts come fr
   the scripts. See "First run of the mod" for how they are told apart.
 - Combat state is `1` in combat, `2` out of it and `3` in stealth (the
   `gamePSMCombat` enum). Decided 2026-12-20: trial stealth not affecting the meter at
-  all. `init.lua` now ignores `3`; checked with stubs only.
+  all.
 - From the scripts (`playerCombatController.script`): stealth means crouched with no
   enemy tracking V. Crouching in a fight stays `1`. So a fight that V slips out of while
   crouched goes to `3`, then back to `1` if they are found, or to `2` on standing up.
-  With stealth ignored, the meter stays up and drains until one of those happens.
+- **Combat state.** So in stealth the state alone cannot tell a fight won from one V
+  slipped out of. The owner confirmed in game that the meter now lasts through stealth, and
+  decided it must go once the fight is over, crouched or not. `enemies.lua` tells the two
+  apart: once a second in stealth it looks for a living hostile within 100 m whose own
+  state (`gamedataNPCHighLevelState`) is `Alerted` (searching) or `Combat`. With none, the
+  fight is over. Dead enemies go to `Dead` and ones that give up to `Relaxed`. Standing up
+  still ends the fight at once, as the game then reports `2`. The owner confirmed the
+  behaviour in game the same day.
 - `healthDifference` is new minus old, and appears to be a percentage: each load
   sends `100` at both low and high level. Regen ticks were 0.05 to 0.07, so
   `<= 1` filters them correctly. Damage is negative. An automatic heal arrived as
