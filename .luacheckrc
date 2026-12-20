@@ -38,6 +38,7 @@ read_globals = {
     -- RED4 engine types used by this mod
     "entEntity",
     "gamedataAttackType",
+    "hitFlag",
 
     -- Logging
     "spdlog",

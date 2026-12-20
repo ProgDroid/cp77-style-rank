@@ -5,15 +5,20 @@ Engine Tweaks ~1.19. On 2026-12-20 the game was at 2.51 and CET at 1.39.2. Patch
 rewrote combat, health, perks and enemy scaling, so several of the hooks in
 `init.lua` are landing on APIs that have since moved.
 
-Part of this has since been settled without the game, by reading the engine's
-own reflection data. The rest needs ten minutes of play and the probe in
-`tools/style-rank-probe/`.
+The combat hooks were checked in game on 2026-12-20 with the probe in
+`tools/style-rank-probe/`; see "Probe findings". The mod itself has not been run
+on 2.x yet.
 
 ## Where the evidence comes from, and what it is worth
 
 [RED4ext.SDK](https://github.com/WopsS/RED4ext.SDK) generates C++ headers
-directly from the game's RTTI, so it is authoritative about which types, enum
-members and struct fields exist. Two caveats, and they matter:
+directly from the game's RTTI, so it is authoritative about which native types,
+enum members and struct fields exist. Three caveats, and they matter:
+
+- It does **not** cover anything declared in the game's scripts. `hitFlag` is
+  one such enum, and this document once concluded from the native headers that
+  no headshot flag existed. Before calling something absent, also search the
+  [decompiled scripts](https://github.com/CDPR-Modding-Documentation/Cyberpunk-Scripts).
 
 - The checkout used here carries no game-version string. It is demonstrably
   post-2.0 (`gamedataStatType` contains `RelicPerk`, added with Phantom
@@ -22,7 +27,8 @@ members and struct fields exist. Two caveats, and they matter:
   Lua under that name. RTTI tells us what to reach for; only the probe tells us
   whether the reach succeeds.
 
-So treat everything below as "worth trying", not "known working".
+So treat everything below as "worth trying", not "known working", unless the
+probe findings confirm it.
 
 ## Settled by reflection data
 
@@ -33,26 +39,59 @@ So treat everything below as "worth trying", not "known working".
 - [x] **`gameHitEvent` still carries `attackData`.** The hook's core payload
       survives.
 
+## Probe findings
+
+### 2026-12-20, game 2.51, CET 1.39.2
+
+Three short runs: the prologue, then a level 60 save twice. Script facts come from the
+[decompiled game scripts](https://github.com/CDPR-Modding-Documentation/Cyberpunk-Scripts).
+
+- **Hits on NPCs do reach the hook.** Two shots by V arrived with
+  `selfIsPlayer false`: a civilian (`IsCrowd` true) and a gang member
+  (`IsHostile` true, rarity `Normal`). The design holds.
+- **`OnHit` fires before damage is worked out.** It only queues the hit, so the
+  headshot, critical and kill flags are not set yet. They are set by the time
+  `ScriptedPuppet.DamagePipelineFinalized` runs.
+- All six predicates and `GetNPCRarity()` work on NPCs. `IsBoss` and `IsVendor`
+  have not been seen returning true.
+- `hitColliderTag` was `None` and `hitComponent` the same value on every hit.
+- **Landing hurts the meter.** Some landings hit V with their own `PressureWave`,
+  which costs no health. `init.lua` punishes it as self-damage. The game's own
+  hit prerequisites have an option to ignore exactly this case.
+- Combat state is `1` in combat, `2` out of it and `3` in stealth (the
+  `gamePSMCombat` enum). `init.lua` resets the meter on anything but `1`.
+  Decided 2026-12-20: trial stealth not affecting the meter at all.
+- `healthDifference` is new minus old, and appears to be a percentage: each load
+  sends `100` at both low and high level. Regen ticks were 0.05 to 0.07, so
+  `<= 1` filters them correctly. Damage is negative. An automatic heal arrived as
+  a single `+32.9`, so `init.lua` does see real heals, and punishes ones the
+  player did not trigger. Decided 2026-12-20: try to tell the two apart.
+- **Headshots are readable.** A body shot and then a head shot gave
+  `Headshot` false, then true, in `DamagePipelineFinalized`. The head shot also
+  had `WasKillingBlow`. Shots that missed in between logged nothing.
+- `triggerMode` told `SemiAuto` and `FullAuto` apart.
+- Damage from a car lowered health without any `OnHit` on V.
+
 ## Still needs the game
 
 Run the probe; it prints each of these and collects the distinct values.
 
 ### `PlayerPuppet::OnHit`
 
-- [ ] **Does it fire for hits on NPCs, not just on the player?** The mod relies
+- [x] **Does it fire for hits on NPCs, not just on the player?** The mod relies
       on CET resolving `PlayerPuppet.OnHit` to the inherited
       `ScriptedPuppet::OnHit`, so that `self` can be an NPC. If the probe only
       ever reports `selfIsPlayer true`, style can only ever decrease, and the
       design needs rethinking rather than patching. **Check this first — most
       of the rest is moot if it fails.**
-- [ ] `self:IsBoss()` — 2.0 replaced the old boss/elite tiering. May be gone.
-- [ ] `self:IsIncapacitated()` — gates the execution bonus.
-- [ ] `self:IsCrowd()` / `self:IsVendor()` — civilian punishment.
-- [ ] `self:IsHostile()` — surprise bonus.
+- [x] `self:IsBoss()` — still exists; not yet seen returning true.
+- [x] `self:IsIncapacitated()` — gates the execution bonus.
+- [x] `self:IsCrowd()` / `self:IsVendor()` — civilian punishment.
+- [x] `self:IsHostile()` — surprise bonus.
 
 ### `PlayerPuppet::OnHealthUpdateEvent`
 
-- [ ] **Most likely to be wrong.** The guard is `event.healthDifference <= 1`,
+- [x] **Was the likeliest to be wrong; the threshold is fine (see findings).** The guard is `event.healthDifference <= 1`,
       meant to ignore passive regen. Post-2.0 health is a percentage of max
       rather than a flat pool, so a real heal may now be a small number and get
       filtered out, or regen ticks may exceed 1 and get punished. The probe
@@ -61,7 +100,7 @@ Run the probe; it prints each of these and collects the distinct values.
 
 ### `PlayerPuppet::OnCombatStateChanged`
 
-- [ ] Are the state values still `1` entering combat and `2` leaving? The code
+- [x] Are the state values still `1` entering combat and `2` leaving? Yes. The code
       compares raw integers. The probe logs every transition.
 - [ ] Entering combat calls `start()` unconditionally, so re-entry mid-fight
       replays the intro warning. Worth seeing how often 2.x toggles this.
@@ -101,18 +140,14 @@ Full-auto spraying should plainly be worth less per hit than placed semi-auto
 shots. `attackData.weapon` and `attackData.weaponCharge` are there too, so
 charged-shot bonuses are available.
 
-### Headshots — `hitEvent.hitColliderTag` and `hitEvent.hitComponent`
+### Headshots — `attackData:HasFlag(hitFlag.Headshot)`
 
-Headshots are **not** a hit flag. Searching the whole RTTI for "headshot" turns
-up only stats: `HeadshotDamageMultiplier`, `CanWeaponTriggerHeadshot`,
-`HeadshotImmunity`, `HeadshotCritChance`. There is no
-`hitFlag.Headshot` to test.
-
-What `gameHitEvent` does carry is `hitColliderTag` (a `CName`) and
-`hitComponent`. Identifying a headshot almost certainly means matching against
-the collider tag for the head — but the *values* of those tags are not in the
-reflection data, which is precisely why the probe collects the distinct set of
-them. Get that set, and the feature becomes straightforward.
+`hitFlag` is declared in the game's scripts, not in native code, which is why a
+search of the native reflection data missed it. The damage system sets
+`Headshot` after `OnHit` has fired, so read it with
+`ObserveAfter("ScriptedPuppet", "DamagePipelineFinalized", ...)`. The same enum
+has `WasKillingBlow`, `WeakspotHit` and `CriticalHit`. Confirmed in game on
+2026-12-20 for `Headshot`, `WasKillingBlow` and `CriticalHit`.
 
 ### Boss factor — `gamedataNPCRarity`
 

@@ -39,13 +39,19 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **Observing `PlayerPuppet.OnHit` also catches NPCs**, because CET resolves it
   to the inherited `ScriptedPuppet::OnHit`. The scoring depends on this — `self`
   is not always the player.
+- **`OnHit` fires before damage is worked out.** Headshot, critical and kill
+  flags are not set yet. Read them with
+  `ObserveAfter("ScriptedPuppet", "DamagePipelineFinalized", ...)`.
+- **Look game APIs up in the decompiled scripts**
+  (`CDPR-Modding-Documentation/Cyberpunk-Scripts`), not only in the native RTTI
+  headers, which leave out everything the scripts declare.
 
 ## Compatibility status
 
-Last verified against game patch 1.6. The game is now 2.x, which rewrote combat,
-health and perks. **Do not describe this mod as working on 2.x.** Open questions
-and what to check are in `docs/compatibility-2x.md`; `tools/style-rank-probe/`
-answers them in game.
+The mod itself was last run on game patch 1.6. Its combat hooks were confirmed on
+2.51 with `tools/style-rank-probe/` (2026-12-20), but the mod has not been run
+there. **Do not describe this mod as working on 2.x.** Findings and open
+questions are in `docs/compatibility-2x.md`.
 
 ## Pushing workflow files
 

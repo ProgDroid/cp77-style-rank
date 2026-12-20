@@ -25,10 +25,11 @@ local LOG_FILE = "probe-log.txt"
 
 local detailedHits = 0
 local healthEvents = 0
+local regenTicks = 0
+local selfPressureWaves = 0
+local resolvedHits = 0
 
--- Distinct values observed, per field. These matter more than any single hit:
--- the set of collider tags is how a headshot gets identified, and it cannot be
--- read out of the game's reflection data.
+-- Distinct values observed, per field. These matter more than any single hit.
 local seen = {}
 
 -- Cyber Engine Tweaks sandboxes io to the mod's own folder, and may withhold it
@@ -115,8 +116,8 @@ local function reportHit(self, event)
     log(("  weaponCharge      %s"):format(describe(function() return attack.weaponCharge end)))
     log(("  attackSpread      %s"):format(describe(function() return attack.numAttackSpread end)))
 
-    -- Headshot detection hangs on these two. Reflection data names the fields but
-    -- not their values, so the tags have to be collected in game.
+    -- Not how headshots are read: on 2.51 both were the same on every hit. See
+    -- reportResolvedHit for the flag that works.
     log(("  hitColliderTag    %s"):format(describe(function() return event.hitColliderTag end)))
     log(("  hitComponent      %s"):format(describe(function()
         return event.hitComponent:GetName()
@@ -148,10 +149,35 @@ local function accumulate(self, event)
     note("ricochetBounces", describe(function() return attack.numRicochetBounces end))
 end
 
+-- OnHit fires before the damage pipeline runs, so the headshot and kill flags are
+-- not set there yet. They are by the time the pipeline finalizes.
+local function reportResolvedHit(self, event)
+    resolvedHits = resolvedHits + 1
+
+    local attack = event.attackData
+    local function flag(name)
+        return describe(function() return attack:HasFlag(hitFlag[name]) end)
+    end
+
+    log(("resolved hit %d: headshot=%s kill=%s crit=%s weakspot=%s"):format(
+        resolvedHits, flag("Headshot"), flag("WasKillingBlow"), flag("CriticalHit"), flag("WeakspotHit")
+    ))
+    log(("  %s, %s, ricochets %s, %s, boss %s, downed %s, crowd %s"):format(
+        describe(function() return attack:GetAttackType() end),
+        describe(function() return attack.triggerMode end),
+        describe(function() return attack.numRicochetBounces end),
+        describe(function() return self:GetNPCRarity() end),
+        method(self, "IsBoss"), method(self, "IsIncapacitated"), method(self, "IsCrowd")
+    ))
+end
+
 local function dumpSummary()
     log("=== probe summary ===")
     log(("detailed hits logged: %d"):format(detailedHits))
     log(("health events logged: %d"):format(healthEvents))
+    log(("regen ticks skipped: %d"):format(regenTicks))
+    log(("self pressure waves skipped: %d"):format(selfPressureWaves))
+    log(("resolved hits by the player on NPCs: %d"):format(resolvedHits))
 
     local fields = {}
     for field in pairs(seen) do
@@ -203,6 +229,18 @@ registerForEvent("onInit", function()
             return
         end
 
+        -- Landing from a jump hits the player with their own pressure wave. It
+        -- costs no health, so it is counted rather than spending a detailed hit.
+        local ok, isSelfWave = pcall(function()
+            return self:IsPlayer() and event.attackData:GetInstigator():IsPlayer()
+                and event.attackData:GetAttackType() == gamedataAttackType.PressureWave
+        end)
+
+        if ok and isSelfWave then
+            selfPressureWaves = selfPressureWaves + 1
+            return
+        end
+
         accumulate(self, event)
 
         if detailedHits < MAX_DETAILED_HITS then
@@ -210,8 +248,37 @@ registerForEvent("onInit", function()
         end
     end)
 
+    ObserveAfter("ScriptedPuppet", "DamagePipelineFinalized", function(self, event)
+        if self == nil or event == nil or event.attackData == nil then
+            return
+        end
+
+        local ok, isPlayerOnNpc = pcall(function()
+            return event.attackData:GetInstigator():IsPlayer() and not self:IsPlayer()
+        end)
+
+        if ok and isPlayerOnNpc then
+            reportResolvedHit(self, event)
+        end
+    end)
+
     Observe("PlayerPuppet", "OnHealthUpdateEvent", function(_, event)
-        if event == nil or healthEvents >= MAX_HEALTH_EVENTS then
+        if event == nil then
+            return
+        end
+
+        -- Passive regen arrives as a stream of ticks of about 0.06. Count them, so
+        -- they do not use up the slots a real heal needs.
+        local ok, isRegen = pcall(function()
+            return event.healthDifference > 0 and event.healthDifference < 0.5
+        end)
+
+        if ok and isRegen then
+            regenTicks = regenTicks + 1
+            return
+        end
+
+        if healthEvents >= MAX_HEALTH_EVENTS then
             return
         end
 
