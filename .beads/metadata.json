@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "cp77stylerank",
+  "project_id": "80fd4982-36fc-4c5a-8023-147f0a69fc95"
+}
