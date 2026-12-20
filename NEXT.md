@@ -9,14 +9,17 @@ temporary log of every hit.
 Your first logged session (tonight) climbed from D to S in one fight. Headshots, the Relic's weak spots
 and kills all paid as planned. Knock-outs, grapples and blocked bullets have not turned up in the log yet.
 
+New since then, not played yet, already in the game folder: a shotgun blast on a civilian costs once,
+only healing items you use cost style, and repeating one weapon slowly pays less.
+
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
   Engine Tweaks (1.39.2 for game 2.51).
 - The checks are listed in `CLAUDE.md` under "Before pushing". They now include automated tests.
 
 ## How it behaves
-The letter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or hurt
-yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
+The letter fills as you deal damage in combat, and drops when you are hit, use a healing item, hit
+civilians or hurt yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
 ghosts, and getting hit shakes it. It hides in menus and in the scanner; in the scanner it keeps
 draining. When you hide, the letter stays while enemies search for you, and goes once the fight is over.
 
@@ -26,6 +29,12 @@ The scoring:
   whole blast counts as a headshot.
 - Hits closer than a second apart pay in proportion, so holding the trigger earns about one hit a
   second.
+- A weapon's first 8 hits pay in full. After that each hit with it pays 5% less, down to 70% from the
+  14th. A hit with any other weapon, a blade or your fists included, starts the count again. Kills and
+  knock-outs always pay in full.
+- Hitting a civilian costs 15 at D, up to 22.5 at SSS, counted by time like your hits: one shotgun blast
+  costs once.
+- Using a healing item costs a little. Heals that happen by themselves (cyberware, perks) cost nothing.
 - Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
 - Being hit costs 5 at D, up to 25 at SSS, at most once a second. Attacks you dodge, block or deflect
   cost nothing.
@@ -38,7 +47,10 @@ The scoring:
 3. Count how many enemies you knocked out rather than killed, and tell me, with how the letter felt.
    `hits.log` in the mod's folder records the rest; it starts empty each time the mod loads, so copy it
    somewhere before reloading if a fight was interesting.
-4. If you come across a quest with a lot of text, look at where the letter goes.
+4. In one fight, use a healing item once. If you have Biomonitor or Second Heart, let it heal you too.
+5. Fight one stretch with a single gun, then one switching guns now and then, and compare how the
+   letter climbs. Holster your gun and draw it again once.
+6. If you come across a quest with a lot of text, look at where the letter goes.
 
 ## Things you might notice
 - The meter can change place when the quest text changes. That is on purpose.
@@ -48,11 +60,11 @@ The scoring:
 - The title under the letter is in a plain, slightly soft font. A mod cannot load its own.
 - Standing up after the enemies lose you ends the fight at once, even if they are still searching. The
   game itself reports the fight as over then.
-- Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
-- Repeating the same attack is not penalised yet, and ricochets earn nothing extra.
+- Ricochets earn nothing extra.
+- Grenades always pay in full: the game does not say which grenade a hit came from.
+- Old inhalers and injectors, and food, cost nothing when you use them.
 - Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
   precision and takedowns are what climb.
-- Shooting a civilian with a shotgun costs once per pellet, which can drop a whole rank.
 - An enemy you wear down that then falls to something else (an ally, bleeding, a fire) pays no takedown
   bonus. It happened once in the first log.
 
@@ -70,6 +82,9 @@ The scoring:
 - The meter ever stays away after you close the scanner. It happened once, after reloading the mods
   without restarting the game, and I did not find out why.
 - The meter shows up while the quickhack list is open. I suspect it can.
+- Using a healing item does not lower the letter at all. The mod may not be catching it; the log will
+  tell.
+- Sticking to one gun feels punishing, or switching feels pointless.
 
 ## Housekeeping
 - With the game closed, delete `style-rank-tour` and `style-rank-ruler` from the game's mods folder. Both
@@ -79,6 +94,8 @@ The scoring:
 - A full screenshot is the quickest way to report something about the look. The meter can now be drawn over
   it without starting the game.
 - The planned work is in Beads: `bd ready` shows what can start now.
+- Balance changes can now be tried outside the game: `tools/balance-sim/` runs the mod's real scoring
+  through a set of made-up fights and prints the rank each reaches.
 
 ## Known rough edges
 - Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
@@ -88,6 +105,9 @@ The scoring:
   the log will show whether they arrive.
 
 ## Feedback log
+- 2026-12-20: Decided: a shotgun blast on a civilian costs once; only healing items you use cost style;
+  repeating one weapon pays less, in the gentler version (8 full hits, then 5% less each, 70% at worst).
+  A bonus for switching was turned down as the same idea with a higher baseline.
 - 2026-12-20: The last change went well.
 - 2026-12-20: The headshot and balance work feels good after a first look; the logged session is next.
 - 2026-12-20: The letter going at the end of a fight in stealth: confirmed in game.
