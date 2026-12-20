@@ -45,6 +45,14 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **`OnHit` fires before damage is worked out.** Headshot, critical and kill
   flags are not set yet. Read them with
   `ObserveAfter("ScriptedPuppet", "DamagePipelineFinalized", ...)`.
+- **Observe the class that declares the function.** A class that only inherits it
+  resolves to the parent, so `WeakspotObject` would catch every hit on anyone;
+  `ScriptedWeakspotObject` is the one to name. Check in the decompiled scripts.
+- **A hooked function can change what you read in `ObserveAfter`.** The game's own
+  `DamagePipelineFinalized` turns a neutral target hostile, so read the target's state
+  in an `Observe` on the same function.
+- **Entity hashes are 64-bit cdata:** as table keys each read is a new key. Key by
+  `tostring(hash)`.
 - **`IsCrowd()` does not mean civilian.** Cops on patrol are part of the crowd too.
   Shooting them costs style on purpose (the owner's decision, 2026-12-20).
 - **Script fields lose their `m_` prefix in CET:** `m_questTrackerContainer` in the
