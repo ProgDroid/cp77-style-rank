@@ -1,6 +1,7 @@
 local Enemies = require("enemies")
 local GameHUD = require("cet-kit/GameHUD")
 local GameUI = require("cet-kit/GameUI")
+local Hits = require("hits")
 local Meter = require("meter")
 local QuestTracker = require("quest_tracker")
 
@@ -46,6 +47,25 @@ end
 
 local function factorBoss(factor)
     return factor * styleBossFactor
+end
+
+-- What hitting this target is worth, going by the state it is in.
+local function factorTarget(target)
+    local factor = 1
+
+    if not target:IsHostile() then
+        factor = factorSurprise(factor)
+    end
+
+    if target:IsBoss() then
+        factor = factorBoss(factor)
+    end
+
+    if target:IsIncapacitated() then
+        factor = factorExecution(factor)
+    end
+
+    return factor
 end
 
 local styleInitMessage = "Time to prove your worth"
@@ -152,73 +172,16 @@ function StylishCombat.new()
             StylishCombat:resetRank()
         end)
 
-        Observe('PlayerPuppet', 'OnHit', function(self, event)
-            -- TODO check weapon type and add rate of fire modifier
-            if self == nil or
-                event == nil or
-                event.attackData == nil or
-                event.attackData:GetAttackType() == gamedataAttackType.Effect or
-                event.attackData:GetInstigator() == nil then
-                    return
-            end
+        -- The game reacts to the hit inside this function, which turns a neutral target
+        -- hostile and may down it. The bonuses go by what the target was before that.
+        local targetFactor = 1
 
-            local factor = 1
-
-            if self:IsPlayer() then
-                if event.attackData:GetInstigator():IsPlayer() then
-                    -- Landing hits V with their own pressure wave. Whether it hurt
-                    -- is not known yet, so DamagePipelineFinalized handles it.
-                    if event.attackData:GetAttackType() == gamedataAttackType.PressureWave then
-                        return
-                    end
-
-                    factor = factorSelfDamage(factor)
-                end
-
-                StylishCombat:tookDamage(factor)
-            elseif event.attackData:GetInstigator():IsPlayer() then
-                if self:IsDead() then
-                    return
-                end
-
-                -- The crowd includes cops on patrol. The owner wants shooting them to cost
-                -- style too (2026-12-20); cops who come after V are not crowd, and pay.
-                if self:IsVendor() or self:IsCrowd() then
-                    StylishCombat:hitNPC()
-                    return
-                end
-
-                if not self:IsHostile() then
-                    factor = factorSurprise(factor)
-                end
-
-                if self:IsBoss() then
-                    factor = factorBoss(factor)
-                end
-
-                if self:IsIncapacitated() then
-                    factor = factorExecution(factor)
-                end
-
-                StylishCombat:dealtDamage(factor)
-            end
+        Observe('ScriptedPuppet', 'DamagePipelineFinalized', function(self)
+            targetFactor = self ~= nil and not self:IsPlayer() and factorTarget(self) or 1
         end)
 
-        -- By now the game has flagged the self-hits that cost no health, such as
-        -- normal landings. A pressure wave without that flag is fall damage.
         ObserveAfter('ScriptedPuppet', 'DamagePipelineFinalized', function(self, event)
-            if self == nil or
-                event == nil or
-                event.attackData == nil or
-                event.attackData:GetAttackType() ~= gamedataAttackType.PressureWave or
-                event.attackData:HasFlag(hitFlag.DealNoDamage) or
-                event.attackData:GetInstigator() == nil then
-                    return
-            end
-
-            if self:IsPlayer() and event.attackData:GetInstigator():IsPlayer() then
-                StylishCombat:tookDamage(styleFallDamageFactor)
-            end
+            StylishCombat:scoreHit(self, Hits.read(self, event), targetFactor)
         end)
 
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)
@@ -313,6 +276,31 @@ function StylishCombat:increaseStyle(amount)
         else
             self.styleRankPercentage = 100
         end
+    end
+end
+
+-- hit comes from Hits.read. Hits on the dead carry noDamage, as do normal landings.
+function StylishCombat:scoreHit(target, hit, targetFactor)
+    if hit == nil or hit.noDamage or hit.effect then
+        return
+    end
+
+    if hit.onV then
+        if hit.stopped then
+            return
+        end
+
+        if hit.byV and hit.type == gamedataAttackType.PressureWave then
+            self:tookDamage(styleFallDamageFactor)
+        else
+            self:tookDamage(hit.byV and factorSelfDamage(1) or 1)
+        end
+    elseif target:IsVendor() or target:IsCrowd() then
+        -- The crowd includes cops on patrol. The owner wants shooting them to cost
+        -- style too (2026-12-20); cops who come after V are not crowd, and pay.
+        self:hitNPC()
+    else
+        self:dealtDamage(targetFactor)
     end
 end
 

@@ -1,5 +1,6 @@
 -- Loads the real init.lua with the game stubbed, then fires the hooks it registered.
 
+local ffi = require("ffi")
 local stub = require("tests/imgui_stub")
 
 local root = package.path:match("^(.*)/%?%.lua")
@@ -8,9 +9,18 @@ local tests = {}
 local HERO, GANGER = "hero", "ganger"
 local GUN, PRESSURE_WAVE = 3, 8
 
+-- Keeps hooks by class and function, as the game does.
+local function hookInto(hooks)
+    return function(class, name, callback)
+        hooks[class] = hooks[class] or {}
+        assert(hooks[class][name] == nil, "hooked twice: " .. class .. "." .. name)
+        hooks[class][name] = callback
+    end
+end
+
 -- A fresh copy of the mod, already past onInit.
 local function loadMod()
-    local game = { events = {}, hooks = {}, warnings = {}, messages = {}, printed = {}, around = {} }
+    local game = { events = {}, before = {}, after = {}, warnings = {}, messages = {}, printed = {}, around = {} }
 
     package.loaded["cet-kit/GameHUD"] = {
         Initialize = function() end,
@@ -21,14 +31,13 @@ local function loadMod()
         Observe = function(callback) game.ui = callback end,
         IsScanner = function() return false end,
     }
-    package.loaded["quest_tracker"], package.loaded["enemies"] = nil, nil
+    for _, name in ipairs({ "quest_tracker", "enemies", "hits" }) do package.loaded[name] = nil end
     registerForEvent = function(name, callback) game.events[name] = callback end
-    Observe = function(_, name, callback) game.hooks[name] = callback end
-    ObserveAfter = Observe
+    Observe, ObserveAfter = hookInto(game.before), hookInto(game.after)
     GetMod = function(name) error("asked for another mod: " .. name) end
     gamedataAttackType = { Effect = 2, PressureWave = PRESSURE_WAVE }
-    hitFlag = { DealNoDamage = 1 }
-    entEntity = { GetEntityID = function(entity) return { hash = entity.kind } end }
+    hitFlag = setmetatable({}, { __index = function(_, name) return name end })
+    entEntity = { GetEntityID = function(entity) return { hash = ffi.new("uint64_t", #entity.kind) } end }
     gamedataNPCHighLevelState = { Alerted = "alerted", Combat = "combat", Relaxed = "relaxed" }
     local hero = { kind = HERO, GetNPCsAroundObject = function() return game.around end }
     Game = { GetPlayer = function() return hero end }
@@ -56,19 +65,34 @@ local function entity(kind)
     }
 end
 
-local function attack(by, attackType, harmless)
+-- flags: the names of the hitFlag members the game has set on this hit.
+local function attack(by, attackType, flags)
+    local set = {}
+    for _, flag in ipairs(flags or {}) do set[flag] = true end
     return {
         attackData = {
             GetAttackType = function() return attackType end,
             GetInstigator = function() return entity(by) end,
-            HasFlag = function() return harmless == true end,
+            HasFlag = function(_, flag) return set[flag] == true end,
+            WasBlocked = function() return set.WasBlocked == true end,
+            WasDeflectedAny = function() return set.WasDeflected == true end,
         },
     }
 end
 
+-- The game's function runs between the two hooks, and may change the target.
+local function land(game, target, event)
+    local name = "DamagePipelineFinalized"
+    if game.before.ScriptedPuppet and game.before.ScriptedPuppet[name] then
+        game.before.ScriptedPuppet[name](target, event)
+    end
+    if target.duringHit then target.duringHit() end
+    game.after.ScriptedPuppet[name](target, event)
+end
+
 local function fight(rank, percentage)
     local game = loadMod()
-    game.hooks.OnCombatStateChanged(nil, 1)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     for _ = 1, rank or 0 do game.mod:nextRank() end
     game.mod.styleRankPercentage = percentage or 50
     return game
@@ -82,7 +106,7 @@ function tests.works_without_other_mods()
     local game = loadMod()
     game.events.onDraw()
     assert(#game.drawn.shapes == 0, "drew outside combat")
-    game.hooks.OnCombatStateChanged(nil, 1)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     game.events.onUpdate(1 / 60)
     game.events.onDraw()
     assert(#game.drawn.shapes >= 20, "nothing was drawn in combat")
@@ -90,14 +114,14 @@ end
 
 function tests.dealing_damage_tears()
     local game = fight()
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     near(game.mod.styleRankPercentage, 71)
     assert(game.mod.meter.hitFx == 1 and game.mod.meter.slam == 0)
 end
 
 function tests.rank_up_slams()
     local game = fight(0, 95)
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     assert(game.mod.styleRank.rank == 1 and game.mod.meter.slam == 1)
     near(game.mod.styleRankPercentage, 16)
     assert(game.messages[1] == "Competent", "the game's own message is gone")
@@ -105,29 +129,88 @@ end
 
 function tests.no_slam_at_the_top()
     local game = fight(6, 100)
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     near(game.mod.styleRankPercentage, 100)
     assert(game.mod.meter.slam == 0 and game.mod.meter.hitFx == 1)
 end
 
 function tests.being_hit_shakes()
     local game = fight()
-    game.hooks.OnHit(entity(HERO), attack(GANGER, GUN))
+    land(game, entity(HERO), attack(GANGER, GUN))
     near(game.mod.styleRankPercentage, 38)
     assert(game.mod.meter.shake == 1 and game.mod.meter.hitFx == 0)
 end
 
+function tests.hits_are_read_once()
+    assert(loadMod().before.PlayerPuppet.OnHit == nil, "still scores hits before the game has worked them out")
+end
+
+function tests.harmless_attacks_cost_nothing()
+    for _, flag in ipairs({ "DealNoDamage", "WasBlocked", "WasDeflected" }) do
+        local game = fight()
+        land(game, entity(HERO), attack(GANGER, GUN, { flag }))
+        near(game.mod.styleRankPercentage, 50)
+        assert(game.mod.meter.shake == 0, flag)
+    end
+end
+
+function tests.harmless_hits_pay_nothing()
+    local game = fight()
+    land(game, entity(GANGER), attack(HERO, GUN, { "DealNoDamage" }))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+function tests.friends_fighting_do_not_score()
+    local game = fight()
+    land(game, entity(GANGER), attack(GANGER, GUN))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+local function target(method, answer)
+    local npc = entity(GANGER)
+    npc[method] = function() return answer end
+    return npc
+end
+
+function tests.surprise_boss_and_downed_pay_extra()
+    local cases = {
+        { entity(GANGER), 21 },
+        { target("IsHostile", false), 23.1 },
+        { target("IsBoss", true), 31.5 },
+        { target("IsIncapacitated", true), 25.2 },
+    }
+    for _, case in ipairs(cases) do
+        local game = fight(0, 10)
+        land(game, case[1], attack(HERO, GUN))
+        near(game.mod.styleRankPercentage, 10 + case[2])
+    end
+end
+
+-- Being hit makes a neutral enemy hostile, and may down them, before the hit is scored.
+function tests.surprise_is_read_before_the_hit_lands()
+    local game = fight(0, 10)
+    local neutral = target("IsHostile", false)
+    neutral.duringHit = function() neutral.IsHostile = function() return true end end
+    land(game, neutral, attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 10 + 23.1)
+
+    game = fight(0, 10)
+    local falling = entity(GANGER)
+    falling.duringHit = function() falling.IsIncapacitated = function() return true end end
+    land(game, falling, attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 10 + 21)
+end
+
 function tests.fall_damage_shakes()
     local game = fight()
-    game.hooks.DamagePipelineFinalized(entity(HERO), attack(HERO, PRESSURE_WAVE))
+    land(game, entity(HERO), attack(HERO, PRESSURE_WAVE))
     near(game.mod.styleRankPercentage, 41)
     assert(game.mod.meter.shake == 1)
 end
 
 function tests.harmless_landing_does_nothing()
     local game = fight()
-    game.hooks.OnHit(entity(HERO), attack(HERO, PRESSURE_WAVE, true))
-    game.hooks.DamagePipelineFinalized(entity(HERO), attack(HERO, PRESSURE_WAVE, true))
+    land(game, entity(HERO), attack(HERO, PRESSURE_WAVE, { "DealNoDamage" }))
     near(game.mod.styleRankPercentage, 50)
     assert(game.mod.meter.shake == 0)
 end
@@ -136,7 +219,7 @@ function tests.drain_and_heals_do_not_shake()
     local game = fight()
     game.events.onUpdate(0.1)
     near(game.mod.styleRankPercentage, 49.7)
-    game.hooks.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
+    game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
     near(game.mod.styleRankPercentage, 40.7)
     assert(game.mod.meter.shake == 0 and game.mod.meter:tear() == 0)
 end
@@ -156,7 +239,7 @@ end
 
 function tests.hiding_mid_slam_comes_back_calm()
     local game = fight(0, 95)
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     game.ui({ isScanner = true })
     game.events.onUpdate(1 / 60)
     game.events.onDraw()
@@ -169,8 +252,8 @@ end
 -- The game reports the shot that starts a fight just before the fight itself.
 function tests.opening_shot_counts()
     local game = loadMod()
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
-    game.hooks.OnCombatStateChanged(nil, 1)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     game.events.onUpdate(1 / 60)
     assert(game.mod:isDisplaying() and game.mod.styleRankPercentage > 20)
 end
@@ -181,7 +264,7 @@ end
 
 function tests.style_from_before_the_fight_fades()
     local game = loadMod()
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     wait(game, 4)
     near(game.mod.styleRankPercentage, 21)
     wait(game, 2)
@@ -190,7 +273,7 @@ end
 
 function tests.a_rank_from_before_the_fight_fades()
     local game = loadMod()
-    for _ = 1, 5 do game.hooks.OnHit(entity(GANGER), attack(HERO, GUN)) end
+    for _ = 1, 5 do land(game, entity(GANGER), attack(HERO, GUN)) end
     assert(game.mod.styleRank.rank == 1)
     wait(game, 6)
     assert(game.mod.styleRank.rank == 0 and game.mod.styleRank.title == "Dull")
@@ -198,9 +281,9 @@ end
 
 function tests.each_opening_hit_restarts_the_wait()
     local game = loadMod()
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     wait(game, 4)
-    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    land(game, entity(GANGER), attack(HERO, GUN))
     wait(game, 4)
     near(game.mod.styleRankPercentage, 42)
 end
@@ -215,7 +298,7 @@ end
 -- The game says stealth (3) when V is crouched and no enemy is tracking them any more.
 function tests.stealth_leaves_the_meter_alone()
     local game = fight(3, 60)
-    game.hooks.OnCombatStateChanged(nil, 3)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 3)
     assert(game.mod:isDisplaying() and game.mod.styleRank.rank == 3)
     near(game.mod.styleRankPercentage, 60)
     game.events.onUpdate(0.1)
@@ -224,8 +307,8 @@ end
 
 function tests.being_found_again_continues_the_fight()
     local game = fight(3, 60)
-    game.hooks.OnCombatStateChanged(nil, 3)
-    game.hooks.OnCombatStateChanged(nil, 1)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 3)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     assert(game.mod.styleRank.rank == 3 and game.mod:isDisplaying())
     assert(#game.warnings == 1, "the opening message was shown again")
 end
@@ -242,7 +325,7 @@ end
 local function hidden(around)
     local game = fight(3, 90)
     game.around = around
-    game.hooks.OnCombatStateChanged(nil, 3)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 3)
     return game
 end
 
@@ -251,7 +334,7 @@ function tests.a_fight_won_while_crouched_ends()
     wait(game, 1.5)
     assert(not game.mod:isDisplaying() and not game.mod:isActive(), "the letter stayed")
     assert(game.mod.styleRank.rank == 0)
-    game.hooks.OnCombatStateChanged(nil, 2) -- V stands up
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2) -- V stands up
     assert(#game.warnings == 2 and game.warnings[2] == "You've done great", "one closing message")
 end
 
@@ -281,7 +364,7 @@ end
 
 function tests.found_again_stops_the_search_check()
     local game = hidden({ someone("alerted") })
-    game.hooks.OnCombatStateChanged(nil, 1)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     game.around = {}
     wait(game, 3)
     assert(game.mod:isDisplaying(), "ended a running fight")
@@ -295,15 +378,15 @@ end
 
 function tests.leaving_stealth_ends_the_fight()
     local game = fight(3, 60)
-    game.hooks.OnCombatStateChanged(nil, 3)
-    game.hooks.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 3)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
     assert(not game.mod:isActive() and game.mod.styleRank.rank == 0)
     assert(game.warnings[#game.warnings] == "You've done great")
 end
 
 function tests.sneaking_does_not_start_the_meter()
     local game = loadMod()
-    game.hooks.OnCombatStateChanged(nil, 3)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 3)
     assert(not game.mod:isActive() and not game.mod:isDisplaying())
     assert(#game.warnings == 0)
 end
@@ -312,8 +395,8 @@ function tests.opening_on_a_civilian_earns_nothing()
     local game = loadMod()
     local civilian = entity("civilian")
     civilian.IsCrowd = function() return true end
-    game.hooks.OnHit(civilian, attack(HERO, GUN))
-    game.hooks.OnCombatStateChanged(nil, 1)
+    land(game, civilian, attack(HERO, GUN))
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
     assert(game.mod:isDisplaying() and game.mod.styleRankPercentage == 0)
 end
 
@@ -332,11 +415,11 @@ end
 function tests.meter_follows_the_quest_text()
     local game = fight()
     local usual = titleAt(game)
-    game.hooks.OnInitialize(tracker(274)) -- two lines, as measured in game
+    game.before.QuestTrackerGameController.OnInitialize(tracker(274)) -- two lines, as measured in game
     near(titleAt(game), usual)
-    game.hooks.OnInitialize(tracker(480))
+    game.before.QuestTrackerGameController.OnInitialize(tracker(480))
     assert(titleAt(game) > usual + 20, "stayed put under a long quest text")
-    game.hooks.OnUninitialize()
+    game.before.QuestTrackerGameController.OnUninitialize()
     near(titleAt(game), usual)
 end
 
@@ -344,14 +427,14 @@ end
 function tests.finds_the_quest_text_after_a_reload()
     local game = fight()
     local usual = titleAt(game)
-    game.hooks.OnMenuUpdate(tracker(480))
+    game.before.QuestTrackerGameController.OnMenuUpdate(tracker(480))
     assert(titleAt(game) > usual + 20)
 end
 
 function tests.unreadable_quest_text_is_reported_once()
     local game = fight()
     local usual = titleAt(game)
-    game.hooks.OnInitialize({})
+    game.before.QuestTrackerGameController.OnInitialize({})
     near(titleAt(game), usual)
     near(titleAt(game), usual)
     assert(#game.printed == 1, #game.printed .. " messages in the console")
@@ -360,7 +443,7 @@ end
 function tests.combat_end_resets()
     local game = fight(3, 60)
     game.events.onUpdate(1 / 60)
-    game.hooks.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
     assert(game.mod.meter.level == 0 and game.mod.styleRank.rank == 0)
     assert(game.warnings[#game.warnings] == "You've done great")
     game.events.onUpdate(1 / 60)
