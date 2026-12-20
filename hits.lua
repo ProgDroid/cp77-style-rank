@@ -16,10 +16,12 @@ end
 
 -- Tells weapons apart by their item, so that drawing one again is the same weapon; by the
 -- entity when the item cannot be read. Nil when the attack has none: grenades are not
--- WeaponObjects, so the game sets no weapon on their attacks.
+-- WeaponObjects, so the game sets no weapon on their attacks. Hits.unknown when it cannot
+-- be read at all, so that the log tells the two apart.
 local function weaponOf(data)
     local ok, weapon = pcall(function() return data:GetWeapon() end)
-    if not ok or weapon == nil then return nil end
+    if not ok then return Hits.unknown end
+    if weapon == nil then return nil end
 
     local readable, item = pcall(function()
         local record = ItemID.GetTDBID(weapon:GetItemID())
@@ -29,7 +31,7 @@ local function weaponOf(data)
 
     local found, entity = pcall(function() return "entity:" .. tostring(entEntity.GetEntityID(weapon).hash) end)
     if found then return entity end
-    return nil
+    return Hits.unknown
 end
 
 -- What happened between V and target, or nil when V has no part in it or it is unreadable.
@@ -65,7 +67,7 @@ function Hits.read(target, event)
         weakspot = weakspot,
         precise = headshot or breach == true or weakspot == true,
         killingBlow = data:HasFlag(hitFlag.WasKillingBlow),
-        weapon = weaponOf(data) -- a string key, or nil
+        weapon = weaponOf(data) -- a string key, Hits.unknown, or nil for none
     }
 end
 

@@ -10,6 +10,9 @@ local HERO, GANGER = "hero", "ganger"
 local GUN, PRESSURE_WAVE, EFFECT = 3, 8, 2
 local HERO_ID = 1
 
+-- A scripted static is observed by its full name: the name, then its parameters' types.
+local HEAL_ITEM = "UseHealCharge;GameObjectItemID"
+
 -- Keeps hooks by class and function, as the game does.
 local function hookInto(hooks)
     return function(class, name, callback)
@@ -549,14 +552,14 @@ function tests.drain_and_heals_do_not_shake()
     local game = fight()
     game.events.onUpdate(0.1)
     near(game.mod.styleRankPercentage, 49.9)
-    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
+    game.before.ItemActionsHelper[HEAL_ITEM](entity(HERO), {})
     near(game.mod.styleRankPercentage, 46.15)
     assert(game.mod.meter.shake == 0 and game.mod.meter:tear() == 0)
 end
 
 function tests.a_healing_item_costs()
     local game = frozen(0)
-    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
+    game.before.ItemActionsHelper[HEAL_ITEM](entity(HERO), {})
     near(game.mod.styleRankPercentage, 46.25)
     assert(game.mod.meter.shake == 0)
 end
@@ -818,6 +821,19 @@ function tests.weapons_are_logged()
     has(lines[2], "weapon=entity:9ULL")
 end
 
+-- A grenade has no weapon; a weapon that cannot be read is not the same thing.
+function tests.an_unreadable_weapon_is_logged_as_unknown()
+    local game = frozen(0, 10)
+    local broken = attack(HERO, GUN)
+    broken.attackData.GetWeapon = function() error("no such method") end
+    land(game, entity(GANGER), broken)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    wait(game, 1.1)
+    local lines = logged(game, "hit")
+    has(lines[1], "weapon=?")
+    assert(not lines[2]:find("weapon=", 1, true), lines[2])
+end
+
 function tests.dropped_hits_are_logged_too()
     local game = frozen(0, 10)
     land(game, entity(GANGER), attack(HERO, GUN, { "DealNoDamage" }))
@@ -829,7 +845,7 @@ end
 
 function tests.heals_are_logged()
     local game = frozen(0, 10)
-    game.before.ItemActionsHelper.UseHealCharge(entity(HERO), {})
+    game.before.ItemActionsHelper[HEAL_ITEM](entity(HERO), {})
     game.before.UseConsumableEffector.ActionOn({}, entity(HERO))
     game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
     game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 0.05 })

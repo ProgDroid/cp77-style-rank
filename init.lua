@@ -253,10 +253,11 @@ function StylishCombat.new()
         end)
 
         -- Only a heal the player triggers costs style. The healing item's use animation is the
-        -- only caller of this static function (no self). The action it runs is also fired by
+        -- only caller of this static function (no self). CET needs a scripted static's full
+        -- name: the name, then its parameters' types. The action it runs is also fired by
         -- UseConsumableEffector without the player, so it is not observed. See
         -- docs/superpowers/specs/2026-12-20-civilians-heals-repetition-design.md.
-        Observe('ItemActionsHelper', 'UseHealCharge', function()
+        Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', function()
             local before = StylishCombat:standing()
             StylishCombat:healed()
             HitLog.add("heal", Game.GetPlayer(), { before = before, after = StylishCombat:standing() })
@@ -387,7 +388,8 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
         elseif isCivilian(target) then
             self:hitNPC()
         else
-            self:dealtDamage(targetFactor, hit.precise, hit.weapon)
+            local weapon = hit.weapon ~= Hits.unknown and hit.weapon or nil
+            self:dealtDamage(targetFactor, hit.precise, weapon)
         end
     end
 
