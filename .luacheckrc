@@ -43,3 +43,8 @@ read_globals = {
     -- Logging
     "spdlog",
 }
+
+-- The tests put stubs where the game would put these.
+files["tests/"] = {
+    globals = { "GetDisplayResolution", "ImGui", "ImGuiCond", "ImGuiWindowFlags" },
+}
