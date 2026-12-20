@@ -1,7 +1,7 @@
 # Compatibility checklist for game 2.x
 
 This mod was last worked on in August 2022, against game patch 1.6 and Cyber
-Engine Tweaks ~1.19. The game is now at 2.31 and CET at 1.37.x. Patch 2.0
+Engine Tweaks ~1.19. On 2026-12-20 the game was at 2.51 and CET at 1.39.2. Patch 2.0
 rewrote combat, health, perks and enemy scaling, so several of the hooks in
 `init.lua` are landing on APIs that have since moved.
 
@@ -68,7 +68,7 @@ Run the probe; it prints each of these and collects the distinct values.
 
 ### CET kit (`cet-kit/GameUI.lua`)
 
-Upstream declares `framework = '1.29.0'` while CET is at 1.37.x, and the file
+Upstream declares `framework = '1.29.0'` while CET is at 1.39.2, and the file
 has not changed materially since December 2023.
 
 - [ ] Meter hides in menus, inventory, map, loading and scanner.
@@ -138,12 +138,22 @@ effectively a menu of scoring hooks worth reading before designing more.
 
 ## Running the probe
 
+The order matters, because the probe stops logging detail early: after 25 hits
+and after 15 health events. `IsBoss`, `IsCrowd`, `IsVendor` and
+`IsIncapacitated` are only printed for those first 25 hits, so a full-auto
+weapon can use them all up before the interesting targets. Reloading all mods
+from the CET window starts both counts again; `probe-log.txt` is appended to,
+never overwritten.
+
+Update CET to a release that supports your game patch first. An old one will
+not load, and the probe then does nothing.
+
 1. Copy `tools/style-rank-probe/` into
    `<game>/bin/x64/plugins/cyber_engine_tweaks/mods/style-rank-probe`.
 2. Bind **Style Rank probe: dump summary** under CET → Bindings.
-3. Load a save and fight for a few minutes. Get headshots, body shots,
-   ricochets, a full-auto weapon and a semi-auto one, and at least one civilian
-   and one tough enemy.
+3. Load a save and, in this order: lose some health and heal; hit one civilian;
+   hit one tough enemy; then single shots to the head, the body and off a wall
+   with a semi-auto weapon. Use a full-auto weapon last.
 4. Press the dump hotkey.
 5. Read `probe-log.txt` next to the probe's `init.lua`, and fill in the boxes
    above.
