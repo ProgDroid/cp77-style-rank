@@ -102,6 +102,10 @@ local function near(got, want)
     assert(math.abs(got - want) < 1e-6, ("got %s, wanted %s"):format(tostring(got), want))
 end
 
+local function wait(game, seconds)
+    for _ = 1, seconds * 60 do game.events.onUpdate(1 / 60) end
+end
+
 function tests.works_without_other_mods()
     local game = loadMod()
     game.events.onDraw()
@@ -115,7 +119,7 @@ end
 function tests.dealing_damage_tears()
     local game = fight()
     land(game, entity(GANGER), attack(HERO, GUN))
-    near(game.mod.styleRankPercentage, 71)
+    near(game.mod.styleRankPercentage, 86)
     assert(game.mod.meter.hitFx == 1 and game.mod.meter.slam == 0)
 end
 
@@ -123,7 +127,7 @@ function tests.rank_up_slams()
     local game = fight(0, 95)
     land(game, entity(GANGER), attack(HERO, GUN))
     assert(game.mod.styleRank.rank == 1 and game.mod.meter.slam == 1)
-    near(game.mod.styleRankPercentage, 16)
+    near(game.mod.styleRankPercentage, 31)
     assert(game.messages[1] == "Competent", "the game's own message is gone")
 end
 
@@ -137,7 +141,7 @@ end
 function tests.being_hit_shakes()
     local game = fight()
     land(game, entity(HERO), attack(GANGER, GUN))
-    near(game.mod.styleRankPercentage, 38)
+    near(game.mod.styleRankPercentage, 45)
     assert(game.mod.meter.shake == 1 and game.mod.meter.hitFx == 0)
 end
 
@@ -174,10 +178,10 @@ end
 
 function tests.surprise_boss_and_downed_pay_extra()
     local cases = {
-        { entity(GANGER), 21 },
-        { target("IsHostile", false), 23.1 },
-        { target("IsBoss", true), 31.5 },
-        { target("IsIncapacitated", true), 25.2 },
+        { entity(GANGER), 36 },
+        { target("IsHostile", false), 39.6 },
+        { target("IsBoss", true), 54 },
+        { target("IsIncapacitated", true), 43.2 },
     }
     for _, case in ipairs(cases) do
         local game = fight(0, 10)
@@ -192,19 +196,111 @@ function tests.surprise_is_read_before_the_hit_lands()
     local neutral = target("IsHostile", false)
     neutral.duringHit = function() neutral.IsHostile = function() return true end end
     land(game, neutral, attack(HERO, GUN))
-    near(game.mod.styleRankPercentage, 10 + 23.1)
+    near(game.mod.styleRankPercentage, 10 + 39.6)
 
     game = fight(0, 10)
     local falling = entity(GANGER)
     falling.duringHit = function() falling.IsIncapacitated = function() return true end end
     land(game, falling, attack(HERO, GUN))
-    near(game.mod.styleRankPercentage, 10 + 21)
+    near(game.mod.styleRankPercentage, 10 + 36)
+end
+
+-- A fight in which time passes but nothing drains.
+local function frozen(rank, percentage)
+    local game = fight(rank, percentage)
+    game.mod:setPaused(true)
+    return game
+end
+
+local function crowd()
+    return target("IsCrowd", true)
+end
+
+function tests.amounts_at_both_ends()
+    for _, case in ipairs({ { 0, 36, 5, 0.1 }, { 6, 10, 25, 1.2 } }) do
+        local rank, dealt, taken, drained = unpack(case)
+        local game = fight(rank)
+        land(game, entity(GANGER), attack(HERO, GUN))
+        near(game.mod.styleRankPercentage, 50 + dealt)
+        game = fight(rank)
+        land(game, entity(HERO), attack(GANGER, GUN))
+        near(game.mod.styleRankPercentage, 50 - taken)
+        game = fight(rank)
+        game.events.onUpdate(0.1)
+        near(game.mod.styleRankPercentage, 50 - drained)
+    end
+end
+
+function tests.precise_hits_pay_half_again()
+    for _, flags in ipairs({ { "Headshot" }, { "BreachHit" }, { "WeakspotHit" }, { "Headshot", "WeakspotHit" } }) do
+        local game = fight(6)
+        land(game, entity(GANGER), attack(HERO, GUN, flags))
+        near(game.mod.styleRankPercentage, 65)
+    end
+end
+
+function tests.rapid_hits_pay_by_time()
+    local game = frozen(6)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    game.events.onUpdate(0.25)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 62.5)
+    game.events.onUpdate(1)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 72.5)
+end
+
+-- The pellets of a shotgun arrive as separate hits in one frame, in any order.
+function tests.one_precise_pellet_makes_the_blast_precise()
+    local function blast(isHeadshot)
+        local game = frozen(6)
+        for pellet = 1, 8 do
+            land(game, entity(GANGER), attack(HERO, GUN, isHeadshot(pellet) and { "Headshot" } or {}))
+        end
+        return game.mod.styleRankPercentage
+    end
+
+    near(blast(function(pellet) return pellet == 1 end), 65)
+    near(blast(function(pellet) return pellet == 8 end), 65)
+    near(blast(function() return true end), 65)
+    near(blast(function() return false end), 60)
+end
+
+function tests.holding_the_trigger_is_worth_one_hit_a_second()
+    local game = frozen(6, 20)
+    for _ = 1, 27 do
+        land(game, entity(GANGER), attack(HERO, GUN))
+        game.events.onUpdate(1 / 9)
+    end
+    local earned = game.mod.styleRankPercentage - 20
+    assert(earned > 36 and earned < 40, earned)
+end
+
+function tests.a_burst_costs_one_hit()
+    local game = frozen(0)
+    for _ = 1, 5 do land(game, entity(HERO), attack(GANGER, GUN)) end
+    near(game.mod.styleRankPercentage, 45)
+    game.events.onUpdate(1)
+    land(game, entity(HERO), attack(GANGER, GUN))
+    near(game.mod.styleRankPercentage, 40)
+end
+
+function tests.civilians_still_cost_the_same()
+    local game = frozen(0)
+    land(game, crowd(), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 35)
+    land(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 71)
+
+    game = frozen(6)
+    land(game, crowd(), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 27.5)
 end
 
 function tests.fall_damage_shakes()
     local game = fight()
     land(game, entity(HERO), attack(HERO, PRESSURE_WAVE))
-    near(game.mod.styleRankPercentage, 41)
+    near(game.mod.styleRankPercentage, 46.25)
     assert(game.mod.meter.shake == 1)
 end
 
@@ -218,9 +314,9 @@ end
 function tests.drain_and_heals_do_not_shake()
     local game = fight()
     game.events.onUpdate(0.1)
-    near(game.mod.styleRankPercentage, 49.7)
+    near(game.mod.styleRankPercentage, 49.9)
     game.before.PlayerPuppet.OnHealthUpdateEvent(entity(HERO), { healthDifference = 30 })
-    near(game.mod.styleRankPercentage, 40.7)
+    near(game.mod.styleRankPercentage, 46.15)
     assert(game.mod.meter.shake == 0 and game.mod.meter:tear() == 0)
 end
 
@@ -258,22 +354,21 @@ function tests.opening_shot_counts()
     assert(game.mod:isDisplaying() and game.mod.styleRankPercentage > 20)
 end
 
-local function wait(game, seconds)
-    for _ = 1, seconds * 60 do game.events.onUpdate(1 / 60) end
-end
-
 function tests.style_from_before_the_fight_fades()
     local game = loadMod()
     land(game, entity(GANGER), attack(HERO, GUN))
     wait(game, 4)
-    near(game.mod.styleRankPercentage, 21)
+    near(game.mod.styleRankPercentage, 36)
     wait(game, 2)
     assert(game.mod.styleRankPercentage == 0, "a hit from 6 seconds ago still counts")
 end
 
 function tests.a_rank_from_before_the_fight_fades()
     local game = loadMod()
-    for _ = 1, 5 do land(game, entity(GANGER), attack(HERO, GUN)) end
+    for _ = 1, 3 do
+        land(game, entity(GANGER), attack(HERO, GUN))
+        wait(game, 1)
+    end
     assert(game.mod.styleRank.rank == 1)
     wait(game, 6)
     assert(game.mod.styleRank.rank == 0 and game.mod.styleRank.title == "Dull")
@@ -285,7 +380,7 @@ function tests.each_opening_hit_restarts_the_wait()
     wait(game, 4)
     land(game, entity(GANGER), attack(HERO, GUN))
     wait(game, 4)
-    near(game.mod.styleRankPercentage, 42)
+    near(game.mod.styleRankPercentage, 72)
 end
 
 function tests.a_fight_without_hits_does_not_fade()
@@ -302,7 +397,7 @@ function tests.stealth_leaves_the_meter_alone()
     assert(game.mod:isDisplaying() and game.mod.styleRank.rank == 3)
     near(game.mod.styleRankPercentage, 60)
     game.events.onUpdate(0.1)
-    near(game.mod.styleRankPercentage, 59.2)
+    near(game.mod.styleRankPercentage, 59.35)
 end
 
 function tests.being_found_again_continues_the_fight()

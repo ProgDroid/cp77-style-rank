@@ -7,9 +7,25 @@ local QuestTracker = require("quest_tracker")
 
 local styleRankMax = 6
 
-local basePercentageIncrease = 15
-local basePercentageDecrease = 12
-local baseTickReduction = 3
+-- The balance. Style points at the lowest and the highest rank, in a straight line between:
+-- forgiving at D, strict at SSS. Where the numbers come from:
+-- docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md
+local hitPay = { 36, 10 }
+local hurtCost = { 5, 25 }
+local civilianCost = { 15, 22.5 }
+local drainPerSecond = { 1, 12 }
+
+-- A headshot, or another spot that takes aiming.
+local preciseFactor = 1.5
+
+-- Seconds. A hit sooner than this after the last one pays in proportion, so that holding
+-- the trigger is worth about one hit a second. Being hit costs once in this time.
+local fullHitInterval = 1
+local hurtInterval = 1
+
+local function atRank(range, rank)
+    return range[1] + (range[2] - range[1]) * rank / styleRankMax
+end
 
 -- The shot that opens a fight lands just before the fight starts, so style earned
 -- outside one is kept for this many seconds after the last hit, then forgotten.
@@ -27,7 +43,6 @@ local styleHealFactor = 0.75
 local styleSelfDamageFactor = 1.5
 local styleFallDamageFactor = 0.75
 local styleExecutionFactor = 1.2
-local styleHitNpcFactor = 1.25
 local styleSurpriseFactor = 1.1
 local styleBossFactor = 1.5
 
@@ -113,7 +128,11 @@ local StylishCombat = {
     displayStyleMeter = false,
     styleRankPercentage = 0,
     repetitionModifier = 1,
-    sinceDealtDamage = 0,
+    sinceEarned = math.huge,
+    sinceHit = math.huge,
+    sinceHurt = math.huge,
+    lastHitPay = 0,
+    lastHitPrecise = false,
     hidden = false,
     sinceSearchCheck = 0,
     styleRank = StyleRank,
@@ -208,8 +227,10 @@ function StylishCombat.new()
     end)
 
     registerForEvent('onUpdate', function(delta)
+        StylishCombat:passTime(delta)
+
         if not StylishCombat:isActive() then
-            StylishCombat:forgetOldStyle(delta)
+            StylishCombat:forgetOldStyle()
         elseif not StylishCombat:isPaused() then
             StylishCombat:tick(delta)
         end
@@ -300,7 +321,7 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
         -- style too (2026-12-20); cops who come after V are not crowd, and pay.
         self:hitNPC()
     else
-        self:dealtDamage(targetFactor)
+        self:dealtDamage(targetFactor, hit.precise)
     end
 end
 
@@ -309,26 +330,46 @@ function StylishCombat:healed()
 end
 
 function StylishCombat:tookDamage(factor)
+    if self.sinceHurt < hurtInterval then
+        return
+    end
+
+    self.sinceHurt = 0
     self:reduceStyle(self:baseDecrease() * factor)
     self.meter:hurt()
 end
 
-function StylishCombat:dealtDamage(factor)
-    self.sinceDealtDamage = 0
-    self:increaseStyle(self:baseIncrease() * factor)
+-- Raises style, and keeps style from outside a fight from being forgotten for a while.
+function StylishCombat:earn(amount)
+    self.sinceEarned = 0
+    self:increaseStyle(amount)
+end
+
+function StylishCombat:dealtDamage(factor, precise)
+    if self.sinceHit > 0 then
+        self.lastHitPay = self:baseIncrease() * factor * math.min(1, self.sinceHit / fullHitInterval)
+        self.lastHitPrecise = precise
+        self:earn(self.lastHitPay * (precise and preciseFactor or 1))
+    elseif precise and not self.lastHitPrecise then
+        -- Another pellet of the same blast, and the first one that was aimed.
+        self.lastHitPrecise = true
+        self:earn(self.lastHitPay * (preciseFactor - 1))
+    end
+
+    self.sinceHit = 0
     self.meter:hit()
 end
 
 function StylishCombat:hitNPC()
-    self:reduceStyle(self:baseDecrease() * styleHitNpcFactor)
+    self:reduceStyle(atRank(civilianCost, self.styleRank.rank))
 end
 
 function StylishCombat:baseIncrease()
-    return (basePercentageIncrease + styleRankMax - self.styleRank.rank)  * self.repetitionModifier
+    return atRank(hitPay, self.styleRank.rank) * self.repetitionModifier
 end
 
 function StylishCombat:baseDecrease()
-    return basePercentageDecrease + self.styleRank.rank
+    return atRank(hurtCost, self.styleRank.rank)
 end
 
 -- Ends the fight, with the closing message if there was one.
@@ -377,7 +418,7 @@ function StylishCombat:start()
 end
 
 function StylishCombat:baseTickReduction()
-    return baseTickReduction + ((self.styleRank.rank / styleRankMax) * 10)
+    return atRank(drainPerSecond, self.styleRank.rank)
 end
 
 function StylishCombat:tick(delta)
@@ -400,10 +441,14 @@ function StylishCombat:checkForSearch(delta)
     end
 end
 
-function StylishCombat:forgetOldStyle(delta)
-    self.sinceDealtDamage = self.sinceDealtDamage + delta
+function StylishCombat:passTime(delta)
+    self.sinceEarned = self.sinceEarned + delta
+    self.sinceHit = self.sinceHit + delta
+    self.sinceHurt = self.sinceHurt + delta
+end
 
-    if self.sinceDealtDamage > openingStyleDuration then
+function StylishCombat:forgetOldStyle()
+    if self.sinceEarned > openingStyleDuration then
         self:reset()
     end
 end
