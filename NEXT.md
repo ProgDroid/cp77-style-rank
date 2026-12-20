@@ -1,48 +1,61 @@
 # NEXT
 
 ## Where we are
-The mod works on game 2.51 for the basics, checked in the game: the meter fills, drains, hides in menus
-and in the scanner, ignores normal landings and drops a little when a fall hurts you. The bar that
-looked stuck was filling all along, in near-black on black; the two lowest ranks are brighter now.
+The meter has its new look: one big letter per rank, from D to SSS, that fills up as you score. It is
+installed in your game, but nobody has seen it there yet. So far it has only run outside the game.
+The mod no longer needs CPStyling, and CPStyling is gone from the game's mods folder.
 
 ## How to run
-- The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs Cyber
-  Engine Tweaks (1.39.2 for game 2.51) and CPStyling.
-- The checks: `luacheck .`, `shellcheck scripts/update-deps.sh` and
-  `./scripts/update-deps.sh --check`. There are no automated tests.
+- The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
+  Engine Tweaks (1.39.2 for game 2.51).
+- The checks are listed in `CLAUDE.md` under "Before pushing". They now include automated tests.
 
 ## How it behaves
-A style meter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or
-hurt yourself falling. Normal landings are free. It hides in menus and in the scanner; in the scanner
-it keeps draining.
+The letter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or hurt
+yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
+ghosts, and getting hit shakes it. Normal landings are free. It hides in menus and in the scanner; in
+the scanner it keeps draining.
 
 ## Try this
-Nothing has to be tested. The normal version is back in the game folder; restart the game to load it.
-Next session is the new look for the meter: closer to Devil May Cry, with one big dramatic rank, and a
-Cyberpunk 2077 feel. You will get two or three concrete looks to pick from.
+1. Start the game. A small extra mod, the rank tour, runs through all seven letters on its own, about
+   four seconds each, with a few hits and one shake. Look at it in a dark place and in daylight.
+2. Close the game and delete the folder `style-rank-tour` from the game's mods folder.
+3. Start the game again and get into a fight. That is the real meter.
 
 ## Things you might notice
+- The tour shows whether or not you are fighting. It is only there to show the letters.
+- In a fast burst, some hits do not tear the letter. They still score. That is on purpose, or automatic
+  weapons would keep it torn all the time.
+- On the jump to SS or SSS the letters start partly off the right edge, for a blink.
+- The title under the letter is in a plain, slightly soft font. A mod cannot load its own.
 - Entering stealth still wipes your rank. You chose to trial stealth not affecting the meter at all.
 - Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
 - Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
-- The meter still has its old look. Improving it is planned, starting with a short chat about style.
 - The balance was set for 1.6 and is harsh on 2.x: in two fights the meter never left the lowest rank,
   because enemy hits come in bursts and each takes off more than half of what your own hit adds.
 
 ## Tell me if
-- The bar ever stays away after you close the scanner. It happened once, after reloading the mods
+- The letters look blurry, or show thin lines or gaps between their parts.
+- The size or the place is wrong, or the letter is hard to read in daylight.
+- The game stutters when you rank up or land many hits.
+- The tearing is too much or too little.
+- The meter ever stays away after you close the scanner. It happened once, after reloading the mods
   without restarting the game, and I did not find out why.
 - The meter shows up while the quickhack list is open. I suspect it can.
 
 ## Housekeeping
-- You can delete the probe's folder from the game's mods folder, and `trace.log` in the mod's folder.
-- Your 2024 mods are still set aside in the game folder. Put them back, or update them, when you want.
+- Delete `style-rank-tour` from the game's mods folder once you have seen it. `trace.log` in the mod's
+  folder can go too.
+- Your 2024 mods are still set aside in the game folder, with their own copy of CPStyling, which the old
+  version of this mod there uses.
 - The planned work is in Beads: `bd ready` shows what can start now.
 
 ## Known rough edges
-- Not checked on 2.x: ricochets, real bosses, and how the higher ranks look.
+- Not checked on 2.x: ricochets, real bosses, and the new look.
 
 ## Feedback log
+- 2026-12-20: The last change was fine. Picked the new look: the letter itself fills up, with red and cyan
+  ghosts and tearing only on hits and rank ups.
 - 2026-12-20: The bar did not seem to go up, and once did not return after the scanner. After brighter
   colours and a game restart it fills, also after scanning. Direction for the new look: Devil May Cry
   rather than Ultrakill, with a Cyberpunk 2077 vibe.
