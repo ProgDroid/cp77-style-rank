@@ -175,6 +175,12 @@ function StylishCombat.new()
 
             if self:IsPlayer() then
                 if event.attackData:GetInstigator():IsPlayer() then
+                    -- Landing from a jump hits V with their own pressure wave.
+                    -- The game's own hit prereqs skip this case too.
+                    if event.attackData:GetAttackType() == gamedataAttackType.PressureWave then
+                        return
+                    end
+
                     factor = factorSelfDamage(factor)
                 end
 

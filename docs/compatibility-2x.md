@@ -55,9 +55,14 @@ Three short runs: the prologue, then a level 60 save twice. Script facts come fr
 - All six predicates and `GetNPCRarity()` work on NPCs. `IsBoss` and `IsVendor`
   have not been seen returning true.
 - `hitColliderTag` was `None` and `hitComponent` the same value on every hit.
-- **Landing hurts the meter.** Some landings hit V with their own `PressureWave`,
-  which costs no health. `init.lua` punishes it as self-damage. The game's own
-  hit prerequisites have an option to ignore exactly this case.
+- **Landing hurt the meter; `init.lua` now ignores it** (not yet checked in game).
+  Some landings hit V with their own `PressureWave`, which costs no health, and it
+  was punished as self-damage. The game's own hit prerequisites ignore exactly this
+  case by default (`ignoreSelfInflictedPressureWave` in `genericHitPrereq.script`).
+  Falls that do cost health use other attacks (`Attacks.HardLanding`,
+  `VeryHardLanding`, `DeathLanding`). Their attack type is set in TweakDB, not in
+  the scripts, so it is unknown here; if it is also `PressureWave`, fall damage no
+  longer lowers style either.
 - Combat state is `1` in combat, `2` out of it and `3` in stealth (the
   `gamePSMCombat` enum). `init.lua` resets the meter on anything but `1`.
   Decided 2026-12-20: trial stealth not affecting the meter at all.
