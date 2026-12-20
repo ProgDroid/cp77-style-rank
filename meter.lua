@@ -206,6 +206,12 @@ local ghostCyan = rgb("#00e5ff")
 local boxWidth, boxHeight = 400, 240
 local letterHeight, letterAdvance, letterSlant = 140, 88, 0.18
 local letterCentre = 98
+
+-- Where the meter goes, as shares of screen height, because the game's own interface
+-- scales that way. It lines up with the right edge of the minimap, in the gap between
+-- the quest text above and the button hints below.
+local rightMargin = 0.07
+local boxTop = 0.489
 local outlineWidth = 6
 local titleTop, titleSize = 187, 38
 local sliceCount = 9
@@ -297,21 +303,28 @@ for ch, glyph in pairs(Meter.glyphs) do
             shape.lines[#shape.lines + 1] = { slanted(p), slanted(loop[i % #loop + 1]) }
         end
     end
+    shape.reach = 0
+    for _, part in ipairs(shape.outline) do
+        for _, p in ipairs(part.points) do shape.reach = math.max(shape.reach, p[1]) end
+    end
     shapes[ch] = shape
 end
 
+-- From the left of the first letter to the right tip of the last one's outline.
 local function widthOf(rank)
-    return 100 + letterAdvance * (#ranks[rank + 1] - 1) + letterHeight * letterSlant
+    local letters = ranks[rank + 1]
+    return letterAdvance * (#letters - 1) + shapes[letters:sub(-1)].reach
 end
 
 local function box(screenWidth, screenHeight)
     local unit = screenHeight / 1440 * 1.35
-    return screenWidth * 0.98 - boxWidth * unit, screenHeight * 0.36, unit
+    return screenWidth - rightMargin * screenHeight - boxWidth * unit, boxTop * screenHeight, unit
 end
 
--- Where letters of this size sit: their left and top in pixels.
+-- Where letters of this size sit: their left and top in pixels. The right edge stays
+-- put, so a slam grows away from the edge of the screen.
 local function place(rank, scale, left, top, unit)
-    return left + (boxWidth - widthOf(rank) * scale) / 2 * unit,
+    return left + (boxWidth - widthOf(rank) * scale) * unit,
         top + (letterCentre - letterHeight * scale / 2) * unit
 end
 
@@ -453,7 +466,7 @@ end
 function Meter:drawTitle(list, title, left, top, unit)
     local size = titleSize * unit
     local textWidth = ImGui.CalcTextSize(title) * size / ImGui.GetFontSize()
-    local x = left + (boxWidth * unit - textWidth) / 2
+    local x = left + boxWidth * unit - textWidth
     local y = top + titleTop * unit
     local tear = self:tear()
 

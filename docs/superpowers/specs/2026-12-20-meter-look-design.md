@@ -27,8 +27,9 @@ big, dramatic rank and a Cyberpunk 2077 feel.
 - After a hit effect the letter rests for 0.15 seconds before another hit can start one, so automatic
   weapons leave it whole about half the time. Every hit still scores, and a rank up always slams.
 - The level glides to its new value instead of jumping.
-- Size follows screen height only, so the letter keeps its shape on 16:9 and on ultrawide. It stays on
-  the right, about where the bar is now.
+- Size follows screen height only, so the letter keeps its shape on 16:9 and on ultrawide. It ends at
+  the minimap's right edge, between the quest text and the button hints. A slam grows leftwards from
+  there. (Changed on 2026-12-20, after the first look in game: it covered the quest text.)
 - When the meter hides or resets, running effects are dropped.
 
 ## Not changing

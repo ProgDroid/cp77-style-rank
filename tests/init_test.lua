@@ -161,6 +161,24 @@ function tests.hiding_mid_slam_comes_back_calm()
     near(game.mod.meter.level, game.mod.styleRankPercentage)
 end
 
+-- The game reports the shot that starts a fight just before the fight itself.
+function tests.opening_shot_counts()
+    local game = loadMod()
+    game.hooks.OnHit(entity(GANGER), attack(HERO, GUN))
+    game.hooks.OnCombatStateChanged(nil, 1)
+    game.events.onUpdate(1 / 60)
+    assert(game.mod:isDisplaying() and game.mod.styleRankPercentage > 20)
+end
+
+function tests.opening_on_a_civilian_earns_nothing()
+    local game = loadMod()
+    local civilian = entity("civilian")
+    civilian.IsCrowd = function() return true end
+    game.hooks.OnHit(civilian, attack(HERO, GUN))
+    game.hooks.OnCombatStateChanged(nil, 1)
+    assert(game.mod:isDisplaying() and game.mod.styleRankPercentage == 0)
+end
+
 function tests.combat_end_resets()
     local game = fight(3, 60)
     game.events.onUpdate(1 / 60)

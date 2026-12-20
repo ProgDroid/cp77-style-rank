@@ -216,6 +216,56 @@ function tests.resting_meter_is_on_screen()
     end
 end
 
+-- Measured on a screenshot of the game's own interface, as shares of screen height:
+-- the minimap ends 0.07 from the right, the quest text reached down to 0.40 with room
+-- to grow, and the button hints start at 0.78.
+function tests.lines_up_with_the_minimap()
+    for _, screen in ipairs(SCREENS) do
+        for rank = 0, 6 do
+            local shapes = draw(Meter.new(), rank, screen).shapes
+            local line = screen[1] - 0.07 * screen[2]
+            local _, _, right = bounds(shapes, DARK)
+            assert(math.abs(right - line) < 1, ("rank %d ends at %.1f, not %.1f"):format(rank, right, line))
+            local title = shapes[#shapes]
+            assert(title.kind == "text" and math.abs(title.points[1][1] + title.width - line) < 1)
+        end
+    end
+end
+
+function tests.stays_clear_of_quest_and_buttons()
+    for _, screen in ipairs(SCREENS) do
+        for rank = 0, 6 do
+            local shapes = draw(Meter.new(), rank, screen).shapes
+            local _, top = bounds(shapes, DARK)
+            local title = shapes[#shapes]
+            assert(top >= 0.49 * screen[2], ("rank %d starts at %.2f"):format(rank, top / screen[2]))
+            assert(title.points[1][2] + title.size <= 0.71 * screen[2])
+        end
+    end
+end
+
+function tests.slam_stays_on_screen()
+    for _, screen in ipairs(SCREENS) do
+        for rank = 1, 6 do
+            for time = 0, 2, 0.25 do
+                local meter = Meter.new()
+                meter.time = time
+                meter:rankUp()
+                local _, _, right = bounds(draw(meter, rank, screen).shapes, DARK)
+                assert(right <= screen[1], ("rank %d slams %.0f px off the screen"):format(rank, right - screen[1]))
+            end
+        end
+    end
+end
+
+function tests.size_follows_screen_height()
+    local function height(screen)
+        local _, top, _, bottom = bounds(draw(Meter.new(), 4, screen).shapes, BODY)
+        return bottom - top
+    end
+    assert(math.abs(height({ 3440, 1440 }) - height({ 2560, 1440 })) < 0.01)
+end
+
 function tests.shape_does_not_stretch()
     local function ratio(screen)
         local l, t, r, b = bounds(draw(Meter.new(), 4, screen).shapes, BODY)
