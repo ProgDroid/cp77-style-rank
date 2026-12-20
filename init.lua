@@ -20,6 +20,12 @@ local drainPerSecond = { 1, 12 }
 -- A headshot, or another spot that takes aiming.
 local preciseFactor = 1.5
 
+-- Repeating one weapon: its first hits pay in full, then each pays a step less, down to the
+-- floor. A hit with another weapon starts the count again.
+local fullPayHits = 8
+local repetitionStep = 0.05
+local repetitionFloor = 0.7
+
 -- Seconds. A hit sooner than this after the last one pays in proportion, so that holding
 -- the trigger is worth about one hit a second; hits on civilians cost the same way, so that
 -- a shotgun blast costs once. Being hit costs once in this time.
@@ -130,7 +136,8 @@ local StylishCombat = {
     active = false,
     displayStyleMeter = false,
     styleRankPercentage = 0,
-    repetitionModifier = 1,
+    lastWeapon = nil,
+    sameWeaponHits = 0,
     sinceEarned = math.huge,
     sinceHit = math.huge,
     sinceHurt = math.huge,
@@ -380,7 +387,7 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
         elseif isCivilian(target) then
             self:hitNPC()
         else
-            self:dealtDamage(targetFactor, hit.precise)
+            self:dealtDamage(targetFactor, hit.precise, hit.weapon)
         end
     end
 
@@ -466,9 +473,26 @@ function StylishCombat:earn(amount)
     self:increaseStyle(amount)
 end
 
-function StylishCombat:dealtDamage(factor, precise)
+-- What repeating this weapon leaves of a hit's pay. share is how much of a hit this one
+-- counts as. A hit whose weapon is unknown pays in full and leaves the count alone.
+function StylishCombat:repetition(weapon, share)
+    if weapon == nil then
+        return 1
+    end
+
+    if weapon ~= self.lastWeapon then
+        self.lastWeapon, self.sameWeaponHits = weapon, 0
+    end
+
+    self.sameWeaponHits = self.sameWeaponHits + share
+    local left = 1 - repetitionStep * (self.sameWeaponHits - fullPayHits)
+    return math.max(repetitionFloor, math.min(1, left))
+end
+
+function StylishCombat:dealtDamage(factor, precise, weapon)
     if self.sinceHit > 0 then
-        self.lastHitPay = self:baseIncrease() * factor * math.min(1, self.sinceHit / fullHitInterval)
+        local share = math.min(1, self.sinceHit / fullHitInterval)
+        self.lastHitPay = self:baseIncrease() * factor * share * self:repetition(weapon, share)
         self.lastHitPrecise = precise
         self:earn(self.lastHitPay * (precise and preciseFactor or 1))
     elseif precise and not self.lastHitPrecise then
@@ -488,7 +512,7 @@ function StylishCombat:hitNPC()
 end
 
 function StylishCombat:baseIncrease()
-    return atRank(hitPay, self.styleRank.rank) * self.repetitionModifier
+    return atRank(hitPay, self.styleRank.rank)
 end
 
 function StylishCombat:baseDecrease()
@@ -512,6 +536,7 @@ end
 function StylishCombat:reset()
     self.hidden = false
     self.downed = {}
+    self.lastWeapon, self.sameWeaponHits = nil, 0
     self:setActive(false)
     self:setDisplay(false)
     self:resetStyleMeter()

@@ -47,6 +47,7 @@ local function loadMod()
     gamedataAttackType = { Effect = EFFECT, PressureWave = PRESSURE_WAVE }
     hitFlag = setmetatable({}, { __index = function(_, name) return name end })
     entEntity = { GetEntityID = function(entity) return { hash = ffi.new("uint64_t", entity.id) } end }
+    ItemID = { GetTDBID = function(itemID) return itemID end }
     gamedataNPCHighLevelState = { Alerted = "alerted", Combat = "combat", Relaxed = "relaxed" }
     local hero = { kind = HERO, id = HERO_ID, GetNPCsAroundObject = function() return game.around end }
     Game = { GetPlayer = function() return hero end }
@@ -76,8 +77,20 @@ local function entity(kind, id)
     }
 end
 
--- flags: the names of the hitFlag members the game has set on this hit.
-local function attack(by, attackType, flags)
+-- What GetWeapon gives for { item = n } (an item that can be read) or { id = n } (only an entity).
+local function weaponObject(weapon)
+    if weapon == nil then return nil end
+    return {
+        id = weapon.id or 1000 + weapon.item,
+        GetItemID = function()
+            if weapon.item == nil then error("no item") end
+            return { hash = weapon.item, length = 1 }
+        end,
+    }
+end
+
+-- flags: the names of the hitFlag members the game has set on this hit. weapon: see weaponObject.
+local function attack(by, attackType, flags, weapon)
     local set = {}
     for _, flag in ipairs(flags or {}) do set[flag] = true end
     return {
@@ -87,6 +100,7 @@ local function attack(by, attackType, flags)
             HasFlag = function(_, flag) return set[flag] == true end,
             WasBlocked = function() return set.WasBlocked == true end,
             WasDeflectedAny = function() return set.WasDeflected == true end,
+            GetWeapon = function() return weaponObject(weapon) end,
         },
     }
 end
@@ -427,6 +441,96 @@ function tests.civilian_and_enemy_in_one_blast()
     near(game.mod.styleRankPercentage, 71)
 end
 
+-- What one hit pays at D, measured from an empty meter a full second after the last hit.
+local function pay(game, event)
+    wait(game, 1)
+    game.mod:resetRank()
+    game.mod.styleRankPercentage = 0
+    land(game, entity(GANGER), event)
+    return game.mod.styleRankPercentage
+end
+
+local GUN_A, GUN_B = { item = 1 }, { item = 2 }
+
+function tests.repeating_a_weapon_pays_less()
+    local game = frozen(0)
+    local want = { 36, 36, 36, 36, 36, 36, 36, 36, 34.2, 32.4, 30.6, 28.8, 27, 25.2, 25.2 }
+    for _, amount in ipairs(want) do near(pay(game, attack(HERO, GUN, {}, GUN_A)), amount) end
+end
+
+function tests.another_weapon_starts_again()
+    local game = frozen(0)
+    for _ = 1, 8 do pay(game, attack(HERO, GUN, {}, GUN_A)) end
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 34.2)
+    near(pay(game, attack(HERO, GUN, {}, GUN_B)), 36)
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 36)
+end
+
+function tests.rapid_hits_count_by_time()
+    local game = frozen(0)
+    land(game, entity(GANGER), attack(HERO, GUN, {}, GUN_A))
+    for _ = 1, 28 do
+        game.events.onUpdate(0.25)
+        land(game, entity(GANGER), attack(HERO, GUN, {}, GUN_A))
+    end
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 34.2)
+end
+
+function tests.a_shotgun_blast_counts_once()
+    local game = frozen(0)
+    for _ = 1, 8 do
+        wait(game, 1)
+        for _ = 1, 8 do land(game, entity(GANGER), attack(HERO, GUN, {}, GUN_A)) end
+    end
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 34.2)
+end
+
+function tests.an_unreadable_weapon_pays_in_full()
+    local game = frozen(0)
+    for _ = 1, 8 do pay(game, attack(HERO, GUN, {}, GUN_A)) end
+    local broken = attack(HERO, GUN)
+    broken.attackData.GetWeapon = function() error("no such method") end
+    near(pay(game, broken), 36)
+    near(pay(game, attack(HERO, GUN)), 36)
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 34.2)
+end
+
+function tests.the_entity_keys_a_weapon_without_an_item()
+    local game = frozen(0)
+    for _ = 1, 8 do pay(game, attack(HERO, GUN, {}, { id = 9 })) end
+    near(pay(game, attack(HERO, GUN, {}, { id = 9 })), 34.2)
+end
+
+function tests.a_headshot_multiplies_the_reduced_pay()
+    local game = frozen(0)
+    for _ = 1, 8 do pay(game, attack(HERO, GUN, {}, GUN_A)) end
+    near(pay(game, attack(HERO, GUN, { "Headshot" }, GUN_A)), 51.3)
+end
+
+function tests.weak_spots_count_towards_the_weapon()
+    local game = frozen(0)
+    for _ = 1, 8 do
+        wait(game, 1)
+        hitWeakSpot(game, weakSpot(entity(GANGER)), attack(HERO, GUN, {}, GUN_A))
+    end
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 34.2)
+end
+
+function tests.takedowns_are_not_reduced()
+    local game = frozen(0)
+    for _ = 1, 14 do pay(game, attack(HERO, GUN, {}, GUN_A)) end
+    near(pay(game, attack(HERO, GUN, { "Headshot", "WasKillingBlow" }, GUN_A)), 25.2 * 1.5 + 40)
+end
+
+function tests.a_new_fight_starts_the_count_again()
+    local game = frozen(0)
+    for _ = 1, 9 do pay(game, attack(HERO, GUN, {}, GUN_A)) end
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
+    game.mod:setPaused(true)
+    near(pay(game, attack(HERO, GUN, {}, GUN_A)), 36)
+end
+
 function tests.fall_damage_shakes()
     local game = fight()
     land(game, entity(HERO), attack(HERO, PRESSURE_WAVE))
@@ -702,6 +806,16 @@ function tests.hits_are_logged()
     local lines = logged(game, "hit")
     assert(#lines == 1, #lines .. " lines")
     has(lines[1], "headshot=true", "killingBlow=false", "before=0:10.0", "after=0:64.0", "id=2ULL", "IsHostile=true")
+end
+
+function tests.weapons_are_logged()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, GUN, {}, GUN_A))
+    land(game, entity(GANGER), attack(HERO, GUN, {}, { id = 9 }))
+    wait(game, 1.1)
+    local lines = logged(game, "hit")
+    has(lines[1], "weapon=item:1:1")
+    has(lines[2], "weapon=entity:9ULL")
 end
 
 function tests.dropped_hits_are_logged_too()
