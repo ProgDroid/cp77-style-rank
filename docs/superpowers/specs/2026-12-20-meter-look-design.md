@@ -24,8 +24,8 @@ big, dramatic rank and a Cyberpunk 2077 feel.
 
 ## Rules
 
-- A new hit restarts the hit effect only once the last one has mostly faded, so automatic weapons do
-  not keep the letter torn all the time.
+- After a hit effect the letter rests for 0.15 seconds before another hit can start one, so automatic
+  weapons leave it whole about half the time. Every hit still scores, and a rank up always slams.
 - The level glides to its new value instead of jumping.
 - Size follows screen height only, so the letter keeps its shape on 16:9 and on ultrawide. It stays on
   the right, about where the bar is now.
