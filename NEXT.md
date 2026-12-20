@@ -15,11 +15,13 @@ A style meter fills as you deal damage in combat, and drops when you are hit, he
 That is how it worked on 1.6.
 
 ## Try this
-1. Copy `tools/style-rank-probe/` into the same mods folder, as `style-rank-probe`.
-2. Bind "Style Rank probe: dump summary" in the CET bindings.
-3. Fight for a few minutes: headshots, body shots, ricochets, a full-auto and a semi-auto weapon,
-   at least one civilian and one tough enemy.
-4. Press the hotkey. The results are in `probe-log.txt`, next to the probe's `init.lua`.
+1. Update Cyber Engine Tweaks to a release that supports your game patch (1.39.2 for 2.51).
+2. Copy `tools/style-rank-probe/` into the same mods folder, as `style-rank-probe`.
+3. Bind "Style Rank probe: dump summary" in the CET bindings.
+4. Lose some health and heal. Then hit one civilian, then one tough enemy, then take single shots at
+   the head, the body and off a wall. Use a full-auto weapon last: the probe only details the first
+   25 hits.
+5. Press the hotkey. The results are in `probe-log.txt`, next to the probe's `init.lua`.
 
 ## Things you might notice
 - Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
