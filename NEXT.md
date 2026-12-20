@@ -1,9 +1,9 @@
 # NEXT
 
 ## Where we are
-The jump landing bug is fixed: landing on your feet should no longer lower your style. I checked it
-outside the game with the game's side faked, not in the game itself. The mod as a whole has still not
-been run on 2.x.
+The mod had its first run on game 2.51 and it worked, with no errors. Since then two things changed:
+falls that hurt you now lower your style a little, and the meter hides in the scanner. Those two have
+only been checked outside the game.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs Cyber
@@ -12,27 +12,30 @@ been run on 2.x.
   `./scripts/update-deps.sh --check`. There are no automated tests.
 
 ## How it behaves
-A style meter fills as you deal damage in combat, and drops when you are hit, heal or hit civilians.
-That is how it worked on 1.6.
+A style meter fills as you deal damage in combat, and drops when you are hit, heal, hit civilians or
+hurt yourself falling. Normal landings are free. It hides in menus and in the scanner; in the scanner
+it keeps draining.
 
 ## Try this
-The mod's first run on game 2.51, with CPStyling installed:
-1. Load a save and start a fight. The style meter should appear and fill as you deal damage.
-2. Jump and land a few times mid-fight. The meter should only drain at its usual slow pace.
-3. Drop from high enough to lose some health, and see whether the meter takes a hit.
-4. Open the menu, the map and the scanner, and fast travel once. Watch whether the meter hides, and
-   whether the Cyber Engine Tweaks console shows errors.
+The new `init.lua` is already in the game folder. Restart the game first.
+1. In a fight, fill the meter at least halfway, then fall far enough to lose health. It should drop by
+   about a tenth.
+2. Open the scanner mid-fight. The meter should disappear, and come back when you close it.
+3. Start a fight from the scanner if you can. The meter should only appear once you close it.
+4. Check that komorebi now leaves the game's window alone.
 
 ## Things you might notice
 - Entering stealth still wipes your rank. You chose to trial stealth not affecting the meter at all.
 - Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
 - Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
+- The meter still has its old look. Improving it is planned, starting with a short chat about style.
 - The balance was set for 1.6, so the meter may feel off on 2.x.
 
 ## Tell me if
-- A normal landing still knocks the meter down.
-- A fall that hurts you lowers the meter or not, and which you would want. It may no longer count.
-- The meter never appears, stays up in menus, or the console shows errors.
+- A painful fall does not move the meter. I worked that one out from the game's scripts, so it is the
+  one most likely to be wrong.
+- The fall penalty feels too soft or too harsh. An enemy hit costs a bit more than a fall.
+- The meter still shows in the scanner, or does not come back afterwards.
 
 ## Housekeeping
 - You can delete the probe's folder from the game's mods folder.
@@ -40,9 +43,12 @@ The mod's first run on game 2.51, with CPStyling installed:
 - The planned work is in Beads: `bd ready` shows what can start now.
 
 ## Known rough edges
-- Not checked on 2.x: whether the meter hides in menus, fast travel, ricochets and real bosses.
+- Not checked on 2.x: ricochets and real bosses.
 
 ## Feedback log
+- 2026-12-20: First run of the mod on 2.51. The meter appears, fills and drains; landings are fine; it
+  hides in the menu, inventory and map; fast travel works. Decided: punish fall damage mildly, hide the
+  meter in the scanner, and make the meter look better.
 - 2026-12-20: The last change (the longer probe and its findings) was fine.
 - 2026-12-20: Ran the probe three times (prologue, then a level 60 save). Body shot and headshot were
   told apart. Decided: try to separate automatic heals from your own, trial stealth not affecting the
