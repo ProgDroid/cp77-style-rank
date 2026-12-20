@@ -1,8 +1,11 @@
 # Style Rank
 
 A Cyber Engine Tweaks mod for Cyberpunk 2077. Lua on LuaJIT (5.1 semantics),
-loaded by CET at runtime. There is no test harness and no way to run it without
-the game, so verification here is static analysis plus checksums.
+loaded by CET at runtime. There is no committed test harness, so CI is static
+analysis plus checksums. The scoring logic can still be run outside the game, on
+LuaJIT with the CET API stubbed (recipe in
+`.claude/memory/run-init-lua-outside-the-game.md`): do that for scoring changes.
+Only the game proves what the game sends.
 
 ## Before pushing
 
