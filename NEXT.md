@@ -1,12 +1,12 @@
 # NEXT
 
 ## Where we are
-The mod was last tested on game patch 1.6 and has not been checked on 2.x. The code passes its
-lint checks, but nobody knows yet which combat hooks still work. The next step needs you in the game.
+Your probe runs showed that the combat side still works on game 2.51: hits on NPCs, headshots, heals,
+fire modes and combat states can all be read. The mod itself has not been run on 2.x yet.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs Cyber
-  Engine Tweaks and CPStyling.
+  Engine Tweaks (1.39.2 for game 2.51) and CPStyling.
 - The checks: `luacheck .`, `shellcheck scripts/update-deps.sh` and
   `./scripts/update-deps.sh --check`. There are no automated tests.
 
@@ -15,29 +15,27 @@ A style meter fills as you deal damage in combat, and drops when you are hit, he
 That is how it worked on 1.6.
 
 ## Try this
-1. Update Cyber Engine Tweaks to a release that supports your game patch (1.39.2 for 2.51).
-2. Copy `tools/style-rank-probe/` into the same mods folder, as `style-rank-probe`.
-3. Bind "Style Rank probe: dump summary" in the CET bindings.
-4. Lose some health and heal. Then hit one civilian, then one tough enemy, then take single shots at
-   the head, the body and off a wall. Use a full-auto weapon last: the probe only details the first
-   25 hits.
-5. Press the hotkey. The results are in `probe-log.txt`, next to the probe's `init.lua`.
+Nothing new to try yet. Next session starts with the jump landing bug: some landings lower your style
+as if you had hurt yourself. After that, the mod gets its first run on 2.51.
 
 ## Things you might notice
+- Entering stealth still wipes your rank. You chose to trial stealth not affecting the meter at all.
+- Automatic heals still lower your style. We will try to tell them apart from heals you trigger.
 - Repeating the same attack is not penalised yet, and headshots and ricochets earn nothing extra.
 - The balance was set for 1.6, so the meter may feel off on 2.x.
-- The probe only reads values. It changes nothing in the game.
 
 ## Tell me if
-- The probe ever reports a hit where `selfIsPlayer` is false. If it never does, the meter can only go
-  down, and the design has to change.
-- Anything throws in the CET console, especially during fast travel.
+- Nothing to judge until the landing fix is in and the mod is running.
 
 ## Housekeeping
+- You can delete the probe's folder from the game's mods folder.
+- Your 2024 mods are still set aside in the game folder. Put them back, or update them, when you want.
 - The planned work is in Beads: `bd ready` shows what can start now.
 
 ## Known rough edges
-- Everything about 2.x is unverified. The open questions are in `docs/compatibility-2x.md`.
+- Not checked on 2.x: whether the meter hides in menus, fast travel, ricochets and real bosses.
 
 ## Feedback log
-_Your answers to the session-start question, dated, newest first._
+- 2026-12-20: Ran the probe three times (prologue, then a level 60 save). Body shot and headshot were
+  told apart. Decided: try to separate automatic heals from your own, trial stealth not affecting the
+  meter, and fix the landing bug next.
