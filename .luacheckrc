@@ -49,6 +49,7 @@ read_globals = {
 -- The tests put stubs where the game would put these.
 files["tests/"] = {
     globals = {
+        "io",
         "Game", "GetDisplayResolution", "GetMod", "ImGui", "ImGuiCond", "ImGuiWindowFlags",
         "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "gamedataNPCHighLevelState", "hitFlag",
         "registerForEvent",

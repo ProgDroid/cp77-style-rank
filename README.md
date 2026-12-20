@@ -5,9 +5,9 @@ DMC/Ultrakill inspired mod that adds a Style Rank system in Cyberpunk 2077
 Click the thumbnail below to see the latest version of the mod in action
 [![Showcase of current version](https://i.ytimg.com/vi/rsPF2f2BhGY/maxresdefault.jpg)](https://www.youtube.com/watch?v=rsPF2f2BhGY)
 
-> **Status:** built for game patch 1.6. It had a first short run on 2.51 without
-> errors, but it has not been tested widely there and its balance is still the one
-> set for 1.6. See [`docs/compatibility-2x.md`](docs/compatibility-2x.md).
+> **Status:** built for game patch 1.6 and running on 2.51, where it has been played
+> in a few short sessions. The balance has been retuned for 2.x but not yet played.
+> See [`docs/compatibility-2x.md`](docs/compatibility-2x.md).
 
 ## Requirements
 
@@ -78,7 +78,7 @@ checksum instead.
 
 ## To Do
 
-- Hook style meter gain to different actions (e.g. headshots, wall bounced shots)
+- Hook style meter gain to more actions (e.g. wall bounced shots)
 - Buffs and bonuses based on style rank + skill tree
 - Implement `repetitionModifier` so repeating one attack stops paying full value
 - Re-verify against game 2.x (see [`docs/compatibility-2x.md`](docs/compatibility-2x.md))

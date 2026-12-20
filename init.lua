@@ -2,6 +2,7 @@ local Enemies = require("enemies")
 local GameHUD = require("cet-kit/GameHUD")
 local GameUI = require("cet-kit/GameUI")
 local Hits = require("hits")
+local HitLog = require("hit_log") -- temporary, see hit_log.lua
 local Meter = require("meter")
 local QuestTracker = require("quest_tracker")
 
@@ -202,21 +203,44 @@ function StylishCombat.new()
         end)
 
         ObserveAfter('ScriptedPuppet', 'DamagePipelineFinalized', function(self, event)
-            StylishCombat:scoreHit(self, Hits.read(self, event), targetFactor)
+            local hit, before = Hits.read(self, event), StylishCombat:standing()
+            StylishCombat:scoreHit(self, hit, targetFactor)
+
+            if hit ~= nil then
+                hit.factor, hit.before, hit.after = targetFactor, before, StylishCombat:standing()
+                HitLog.add("hit", self, hit)
+            end
         end)
 
         -- Some machines and bosses have weak spots that are objects of their own. Name this
         -- class, not its parent: that one inherits the function, so CET would catch every hit.
         ObserveAfter('ScriptedWeakspotObject', 'DamagePipelineFinalized', function(self, event)
-            StylishCombat:scoreWeakSpot(self, Hits.read(self, event))
+            local hit, before = Hits.read(self, event), StylishCombat:standing()
+            StylishCombat:scoreWeakSpot(self, hit)
+
+            local fields = hit or { unreadable = true }
+            fields.before, fields.after = before, StylishCombat:standing()
+            HitLog.add("weakspot", self, fields)
         end)
 
         -- Covers takedowns without a damaging hit, such as grapples. The game may call it
         -- twice for one enemy, knocked out and then finished.
-        Observe('ScriptedPuppet', 'RewardKiller', function(self, killer)
-            if self ~= nil and killer ~= nil and killer:IsPlayer() then
+        Observe('ScriptedPuppet', 'RewardKiller', function(self, killer, killType, nonlethal)
+            local byV, before = killer ~= nil and killer:IsPlayer(), StylishCombat:standing()
+
+            if self ~= nil and byV then
                 StylishCombat:tookDown(self)
             end
+
+            HitLog.add("reward", self, {
+                byV = byV, killType = killType, nonlethal = nonlethal,
+                before = before, after = StylishCombat:standing()
+            })
+        end)
+
+        -- Shows knock-outs that neither the killing blow nor the game's credit caught.
+        Observe('NPCPuppet', 'OnIncapacitated', function(self)
+            HitLog.add("down", self, { paid = StylishCombat:wasDowned(self) })
         end)
 
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)
@@ -244,6 +268,7 @@ function StylishCombat.new()
 
     registerForEvent('onUpdate', function(delta)
         StylishCombat:passTime(delta)
+        HitLog.update(delta)
 
         if not StylishCombat:isActive() then
             StylishCombat:forgetOldStyle()
@@ -373,14 +398,27 @@ function StylishCombat:scoreWeakSpot(part, hit)
     self:scoreHit(owner, hit, factorTarget(owner))
 end
 
+-- The hash is a 64-bit number, which as a table key only ever equals itself.
+local function idOf(target)
+    return tostring(entEntity.GetEntityID(target).hash)
+end
+
+function StylishCombat:wasDowned(target)
+    return self.downed[idOf(target)] == true
+end
+
+-- Rank and percentage, for the log.
+function StylishCombat:standing()
+    return ("%d:%.1f"):format(self.styleRank.rank, self.styleRankPercentage)
+end
+
 -- Killed or knocked out. Each enemy pays once per fight.
 function StylishCombat:tookDown(target)
     if target:IsPlayer() or isCivilian(target) then
         return
     end
 
-    -- The hash is a 64-bit number, which as a table key only ever equals itself.
-    local id = tostring(entEntity.GetEntityID(target).hash)
+    local id = idOf(target)
 
     if not self.downed[id] then
         self.downed[id] = true

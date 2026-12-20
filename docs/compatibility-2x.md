@@ -265,11 +265,29 @@ not load, and the probe then does nothing.
 The probe changes nothing in game and reads every value through `pcall`, so a
 field the patch removed reports as an error line instead of breaking the run.
 
+## Scoring on 2.x
+
+Since 2026-12-20 hits are scored in `ScriptedPuppet.DamagePipelineFinalized`, where the game has
+set its flags, not in `OnHit`. The bonuses for surprise, bosses and downed enemies are read just
+before the game's own function runs, because that function turns a neutral target hostile. The
+rules and amounts are in `docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md`.
+
+Read from the scripts only, not yet seen in CET: `BreachHit`, `WeakspotHit`, `WasBlocked()`,
+`WasDeflectedAny()`, `ScriptedPuppet.RewardKiller`, `ScriptedWeakspotObject.DamagePipelineFinalized`
+and `NPCPuppet.OnIncapacitated`. `hit_log.lua` writes every one of them to `hits.log` for the first
+session.
+
+Known doubts:
+
+- `TankTurret` weak spots are not counted: the class has no function of its own to observe.
+- A highlighted spot stopped by armour loses `BreachHit` but keeps `WeakspotHit`, so it may still
+  count as precise.
+- Whether a non-lethal knock-out reaches either the killing blow flag or `RewardKiller`. The log's
+  `down` lines show any that neither caught.
+
 ## Tuning, once it runs
 
-Balance values in `init.lua` were set against 1.6 combat pacing, which was far
-slower than 2.0's. Expect to revisit at least:
-
-- `basePercentageIncrease` / `basePercentageDecrease`
-- `baseTickReduction` and the rank-scaled drain in `baseTickReduction()`
-- `styleExecutionFactor`, given how much 2.0 changed finishers
+The balance was retuned for 2.x on 2026-12-20, from two traced fights and simulations, not from
+play. All the amounts sit together at the top of `init.lua`. Expect to revisit them after the first
+session with the log, and together with repetition (cp77stylerank-4n4), which will press on the same
+spraying as the rapid-hit rule.

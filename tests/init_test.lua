@@ -21,7 +21,9 @@ end
 
 -- A fresh copy of the mod, already past onInit.
 local function loadMod()
-    local game = { events = {}, before = {}, after = {}, warnings = {}, messages = {}, printed = {}, around = {} }
+    local game = {
+        events = {}, before = {}, after = {}, warnings = {}, messages = {}, printed = {}, around = {}, log = ""
+    }
 
     package.loaded["cet-kit/GameHUD"] = {
         Initialize = function() end,
@@ -32,9 +34,15 @@ local function loadMod()
         Observe = function(callback) game.ui = callback end,
         IsScanner = function() return false end,
     }
-    for _, name in ipairs({ "quest_tracker", "enemies", "hits" }) do package.loaded[name] = nil end
+    for _, name in ipairs({ "quest_tracker", "enemies", "hits", "hit_log" }) do
+        package.loaded[name] = nil
+    end
     registerForEvent = function(name, callback) game.events[name] = callback end
     Observe, ObserveAfter = hookInto(game.before), hookInto(game.after)
+    io.open = function(_, mode)
+        if mode == "w" then game.log = "" end
+        return { write = function(_, ...) game.log = game.log .. table.concat({ ... }) end, close = function() end }
+    end
     GetMod = function(name) error("asked for another mod: " .. name) end
     gamedataAttackType = { Effect = EFFECT, PressureWave = PRESSURE_WAVE }
     hitFlag = setmetatable({}, { __index = function(_, name) return name end })
@@ -638,6 +646,69 @@ function tests.unreadable_quest_text_is_reported_once()
     game.before.QuestTrackerGameController.OnInitialize({})
     near(titleAt(game), usual)
     near(titleAt(game), usual)
+    assert(#game.printed == 1, #game.printed .. " messages in the console")
+end
+
+local function logged(game, source)
+    local found = {}
+    for line in game.log:gmatch("[^\n]+") do
+        if line:match("^[%d.]+ (%S+)") == source then table.insert(found, line) end
+    end
+    return found
+end
+
+local function has(line, ...)
+    for _, part in ipairs({ ... }) do
+        assert((" " .. line .. " "):find(" " .. part .. " ", 1, true), part .. " is not in: " .. tostring(line))
+    end
+end
+
+function tests.hits_are_logged()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, GUN, { "Headshot" }))
+    wait(game, 1.1)
+    local lines = logged(game, "hit")
+    assert(#lines == 1, #lines .. " lines")
+    has(lines[1], "headshot=true", "killingBlow=false", "before=0:10.0", "after=0:64.0", "id=2ULL", "IsHostile=true")
+end
+
+function tests.dropped_hits_are_logged_too()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, GUN, { "DealNoDamage" }))
+    hitWeakSpot(game, weakSpot(nil), attack(HERO, GUN))
+    wait(game, 1.1)
+    has(logged(game, "hit")[1], "noDamage=true", "after=0:10.0")
+    has(logged(game, "weakspot")[1], "IsHostile=?")
+end
+
+function tests.an_unpaid_knock_out_is_visible()
+    local game = frozen(0, 10)
+    game.before.NPCPuppet.OnIncapacitated(entity(GANGER, 7))
+    land(game, entity(GANGER, 8), attack(HERO, GUN, KILL))
+    game.before.NPCPuppet.OnIncapacitated(entity(GANGER, 8))
+    wait(game, 1.1)
+    local lines = logged(game, "down")
+    has(lines[1], "id=7ULL", "paid=false")
+    has(lines[2], "id=8ULL", "paid=true")
+end
+
+function tests.credit_for_a_takedown_is_logged()
+    local game = frozen(0, 10)
+    reward(game, entity(GANGER), entity(HERO))
+    reward(game, entity(GANGER), entity(GANGER))
+    wait(game, 1.1)
+    has(logged(game, "reward")[1], "byV=true", "killType=1", "before=0:10.0", "after=0:50.0")
+    has(logged(game, "reward")[2], "byV=false")
+end
+
+function tests.a_broken_log_does_not_stop_scoring()
+    local game = frozen(0, 10)
+    io.open = function() return nil, "no access" end
+    for _ = 1, 3 do
+        land(game, entity(GANGER), attack(HERO, GUN))
+        wait(game, 1)
+    end
+    assert(game.mod.styleRank.rank == 1, "stopped scoring")
     assert(#game.printed == 1, #game.printed .. " messages in the console")
 end
 
