@@ -9,3 +9,5 @@
 *.db
 .beads-credential-key
 .beads/proxieddb/
+.semgrep/
+.env

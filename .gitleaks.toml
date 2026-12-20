@@ -1,0 +1,21 @@
+# gitleaks config, written by the project-start ritual (step gitleaks-rules): the default rules,
+# plus one rule for every Anthropic key shape.
+#
+# Measured on gitleaks 8.30.1 (2026-10-17, re-measured 2026-12-01): the defaults catch the api03
+# and admin01 shapes but NOT the usr shape (106 characters in all), so a key of a kind the defaults
+# have not heard of yet goes through. `anthropic-any-key` matches any `<vendor>-<kind><digits?>-`
+# prefix followed by a body of realistic length.
+#
+# gitleaks loads a .gitleaks.toml at the top of the repository on its own, so the ritual's
+# pre-commit scan (step secret-scan) uses this file with no flag. Add your own rules or an
+# [allowlist] below; keep `useDefault = true` and this rule, or `check gitleaks-rules` reports
+# which key shape stopped being caught.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "anthropic-any-key"
+description = "Anthropic key of any kind (vendor prefix, any kind and number), including shapes the default rules miss"
+regex = '''\bsk[-]ant[-][a-z]{2,10}[0-9]{0,3}-[A-Za-z0-9_\-]{80,120}'''
+keywords = ["sk-an"]

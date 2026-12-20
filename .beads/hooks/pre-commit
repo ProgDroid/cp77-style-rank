@@ -1,4 +1,35 @@
 #!/usr/bin/env sh
+# >>> ritual secret-scan
+# ritual secret-scan block v2
+# Managed by the project-start ritual: scan the staged changes for secrets before anything else.
+_ritual_gl="$(command -v gitleaks 2>/dev/null || true)"
+if [ -z "$_ritual_gl" ] && [ -n "${LOCALAPPDATA:-}" ] && [ -x "$LOCALAPPDATA/Microsoft/WinGet/Links/gitleaks.exe" ]; then
+  _ritual_gl="$LOCALAPPDATA/Microsoft/WinGet/Links/gitleaks.exe"
+fi
+if [ -n "$_ritual_gl" ]; then
+  _ritual_rc=0
+  if timeout --version 2>/dev/null | grep -q 'GNU coreutils'; then
+    _ritual_out="$(timeout 60 "$_ritual_gl" git --pre-commit --staged --redact --no-banner --no-color --verbose 2>&1)" || _ritual_rc=$?
+  else
+    _ritual_out="$("$_ritual_gl" git --pre-commit --staged --redact --no-banner --no-color --verbose 2>&1)" || _ritual_rc=$?
+  fi
+  [ -z "$_ritual_out" ] || printf "%s\n" "$_ritual_out" >&2
+  if [ "$_ritual_rc" -eq 124 ]; then
+    echo >&2 "ritual secret-scan: gitleaks timed out after 60 s; nothing was scanned; commit blocked"
+    exit 124
+  fi
+  if [ "$_ritual_rc" -ne 0 ]; then
+    case "$_ritual_out" in
+      *"leaks found:"*) echo >&2 "ritual secret-scan: gitleaks found secrets in the staged changes (exit $_ritual_rc); commit blocked" ;;
+      *) echo >&2 "ritual secret-scan: gitleaks failed to run (check its config), exit $_ritual_rc; commit blocked; nothing was scanned" ;;
+    esac
+    exit "$_ritual_rc"
+  fi
+else
+  echo >&2 "ritual secret-scan: WARNING: gitleaks not found; staged changes were NOT scanned for secrets"
+fi
+unset _ritual_gl _ritual_rc _ritual_out
+# <<< ritual secret-scan
 # --- BEGIN BEADS INTEGRATION v1.2.2 ---
 # This section is managed by beads. Do not remove these markers.
 if command -v bd >/dev/null 2>&1; then

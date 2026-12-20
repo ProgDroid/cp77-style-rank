@@ -42,7 +42,7 @@ per file, and CI fails if the two disagree.
 ```
 
 A weekly workflow runs `--upgrade` and opens a pull request when upstream
-moves. It is not installed yet — see [`docs/ci/`](docs/ci/).
+moves.
 
 **Do not patch anything under `cet-kit/` in place.** An earlier local fix to
 `GameUI.lua` sat there unreviewed for years and contained a nil dereference.

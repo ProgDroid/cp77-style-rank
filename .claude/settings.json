@@ -11,5 +11,12 @@
         "matcher": ""
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(luacheck .)",
+      "Bash(shellcheck scripts/update-deps.sh)",
+      "Bash(./scripts/update-deps.sh --check)"
+    ]
   }
 }
