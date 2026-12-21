@@ -51,10 +51,16 @@ then re-pin with `--upgrade`. Do not patch in place, even for one line.
 - **A hooked function can change what you read in `ObserveAfter`.** The game's own
   `DamagePipelineFinalized` turns a neutral target hostile, so read the target's state
   in an `Observe` on the same function.
-- **A scripted static function is observed by its full name**, or the hook never fires and
-  nothing says so: the name, `;`, then the parameter types with `weak<>`/`ref<>` dropped.
+- **A scripted static function is observed by its full name**, or the hook never fires and only
+  CET's `scripting.log` says so (`Function ... does not exist`): the name, `;`, then the
+  parameter types with `weak<>`/`ref<>` dropped.
   `UseHealCharge(executor : weak<GameObject>, itemID : ItemID)` is
   `UseHealCharge;GameObjectItemID`. Instance methods take the short name.
+- **A silent hook with the right name means the game took another route.** The heal button runs
+  `UseHealCharge` for an inhaler and `UseItem` for Blood Pump. List the callers with
+  `tools/redscript_callers.py`, which reads the installed game.
+- **`onUpdate`'s delta does not slow down with the game.** Sandevistan stretched a 3 second
+  animation to 8.4, so end a wait on a game event and keep a time limit only as a fallback.
 - **Entity hashes are 64-bit cdata:** as table keys each read is a new key. Key by
   `tostring(hash)`.
 - **`IsCrowd()` does not mean civilian.** Cops on patrol are part of the crowd too.

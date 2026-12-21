@@ -4,7 +4,6 @@ description: "when tuning the style meter by simulation, give every play style t
 metadata:
   node_type: memory
   type: feedback
-  originSessionId: c38aa519-432e-4c22-ae07-994bb88afffe
   modified: 2026-12-20T23:23:37.482Z
 ---
 
@@ -28,6 +27,10 @@ rejected: "you can't spray THAT much in this game". With magazines modelled, 1 s
   mod's own. Give it an older copy of the mod as its argument to compare before and after. The
   first simulations were scratch and lost; their table is in
   `docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md`.
+- Once there is a logged fight, replay it instead of inventing one:
+  `tools/balance-sim/replay.py`. Check first that the old numbers reproduce the log's peak,
+  then compare variants. On 2026-12-21 this turned "maybe a bit too generous" into one changed
+  number (being hit costs up to 35), and the next fight "feels good".
 - A new rule that presses on a balance the owner has just judged "feels good" gets a before/after
   table on the same rows, with a gentler variant beside it. On 2026-12-20 the repetition rule as
   first agreed took a letter off every one-weapon fight; shown that, the owner picked the gentler

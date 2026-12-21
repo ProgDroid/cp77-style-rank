@@ -64,6 +64,9 @@ not how the game behaves. The command needs [uv](https://docs.astral.sh/uv/).
 `tools/draw_meter.py` draws the meter as a picture, over a screenshot of the game if
 you give it one. Its first lines show how to run it.
 
+`tools/redscript_callers.py` lists which functions call a given one in the installed game's
+compiled scripts, for when a hook never fires.
+
 ### Linting
 
 ```sh

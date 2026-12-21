@@ -29,6 +29,16 @@ hand, so it plays the same.
 - To measure the game's interface, a separate throwaway mod is better than a copy: show
   the numbers on screen and draw a line at your best guess. One screenshot then gives
   the reading and the error together. It placed the quest text in one try.
+- When a hook stays silent, log every step from the button press to the effect, then have the
+  owner do it once. On 2026-12-21 two heals reached no hook although the name was right; the
+  next single heal showed which step did fire, and with it the other route (Blood Pump).
+- Ask what V has installed (cyberware, perks, weapon) as soon as a log and the scripts
+  disagree. "I have Blood Pump" would have settled the heal question at the start.
+- The decompiled scripts show what a script sets, not what the game's data sets. I told the
+  owner that quick finishers carry no `FinisherTriggered` flag because no script adds it; the
+  next log showed them with it. Absent from the scripts means unknown: log the field first.
+- Read the whole log even when the owner says it works. On 2026-12-21 that found a finisher
+  paying nothing, one credited to nobody, and one outlasting its time limit in slow motion.
 - Do not turn a flag into a story. Every traced fight opened on a `crowd=true` target,
   and I told the owner they had shot a civilian. It was a cop: patrol cops are crowd too.
   Say what the flag says, and ask what they shot.
