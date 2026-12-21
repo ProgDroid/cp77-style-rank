@@ -167,6 +167,7 @@ local TITLES = { "Dull", "Competent", "Badass", "Amazing", "Super", "Shmoovin'",
 local COLOURS = { "#8494aa", "#3fb0a8", "#5ef6ff", "#ff4a45", "#ffd740", "#ffe340", "#fffc40" }
 local SCREENS = { { 3440, 1440 }, { 2560, 1440 }, { 1920, 1080 }, { 1280, 800 } }
 local BODY, DARK = stub.colour("#23252c"), stub.colour("#0d0d10")
+local WHITE = stub.colour("#ffffff")
 local RED, CYAN = stub.colour("#ff2a4a"), stub.colour("#00e5ff")
 
 local function draw(meter, rank, screen, questBottom)
@@ -452,6 +453,148 @@ function tests.hurt_shakes_the_letter()
     meter:hurt()
     local shaken = bounds(draw(meter, 4).shapes, BODY)
     assert(math.abs(shaken - still) > 1)
+end
+
+function tests.every_filled_shape_is_clockwise()
+    for rank = 0, 6 do
+        for _, effect in ipairs({ "none", "rankUp", "hit", "hurt" }) do
+            local meter = Meter.new()
+            if effect ~= "none" then meter[effect](meter) end
+            meter.level = 50
+            for _, shape in ipairs(draw(meter, rank).shapes) do
+                local p = shape.points
+                for i = 1, #p >= 3 and #p or 0 do
+                    assert(turn(p[i], p[i % #p + 1], p[(i + 1) % #p + 1]) > -1e-6,
+                        ("rank %d, %s: a %s turns the wrong way"):format(rank, effect, shape.kind))
+                end
+            end
+        end
+    end
+end
+
+function tests.one_white_title()
+    for rank = 0, 6 do
+        for _, effect in ipairs({ "none", "hit", "rankUp" }) do
+            local meter = Meter.new()
+            if effect ~= "none" then meter[effect](meter) end
+            local record = draw(meter, rank)
+            assert(count(record, WHITE, "text") == 1, ("rank %d, %s"):format(rank, effect))
+            assert(record.shapes[#record.shapes].text == TITLES[rank + 1])
+        end
+    end
+end
+
+function tests.a_white_line_marks_the_level()
+    local _, y, scale = Meter.layout(3, 3440, 1440)
+    local want, seen = y + 140 * scale / 2, 0
+    local meter = Meter.new()
+    meter.level = 50
+    for _, shape in ipairs(draw(meter, 3).shapes) do
+        if shape.colour == WHITE and shape.kind ~= "text" then
+            assert(math.abs(shape.clip[2] - want) < 0.01, "the line is not at the level")
+            assert(math.abs(shape.clip[4] - shape.clip[2] - 5.4) < 0.01, "the line has the wrong thickness")
+            seen = seen + 1
+        end
+    end
+    assert(seen > 0, "no line")
+end
+
+function tests.every_edge_has_a_thin_line()
+    for rank, letters in pairs({ [0] = "D", "C", "B", "A", "S", "SS", "SSS" }) do
+        local edges = 0
+        for ch in letters:gmatch(".") do
+            for _, loop in ipairs(Meter.glyphs[ch].loops) do edges = edges + #loop end
+        end
+        local lines = count(draw(Meter.new(), rank), stub.colour(COLOURS[rank + 1]), "line")
+        assert(lines == edges, ("%s has %d lines for %d edges"):format(letters, lines, edges))
+    end
+end
+
+function tests.letters_stand_side_by_side()
+    local function width(rank)
+        local left, _, right = bounds(draw(Meter.new(), rank).shapes, BODY)
+        return right - left
+    end
+    assert(width(5) > 1.4 * width(4), "the letters of SS overlap")
+    assert(width(6) > 1.9 * width(4), "the letters of SSS overlap")
+end
+
+function tests.a_slam_starts_big()
+    local function height(meter)
+        local _, top, _, bottom = bounds(draw(meter, 4).shapes, DARK)
+        return bottom - top
+    end
+    local meter = Meter.new()
+    local rest = height(meter)
+    meter:rankUp()
+    assert(height(meter) > 1.5 * rest)
+end
+
+-- The body turns lighter, so its own colour is gone while the flash lasts.
+function tests.slams_and_hits_flash()
+    for _, case in ipairs({
+        { "slam", 1, true }, { "slam", 0.5, false }, { "hitFx", 1, true }, { "hitFx", 0.5, false },
+    }) do
+        local effect, strength, flashes = unpack(case)
+        local meter = Meter.new()
+        meter[effect] = strength
+        assert((count(draw(meter, 4), BODY) == 0) == flashes, ("%s at %.1f"):format(effect, strength))
+    end
+end
+
+function tests.only_a_slam_has_streaks()
+    local function streaks(meter)
+        local n = 0
+        for _, shape in ipairs(draw(meter, 4).shapes) do
+            if shape.kind == "quad" and stub.alpha(shape.colour) < 255 then n = n + 1 end
+        end
+        return n
+    end
+    local meter = Meter.new()
+    meter:hit()
+    assert(streaks(meter) == 0, "a hit has streaks")
+    meter:rankUp()
+    assert(streaks(meter) == 7, streaks(meter) .. " streaks in a slam")
+end
+
+-- The left side of the D runs its full height, so every slice draws it.
+function tests.torn_slices_slide_apart()
+    local meter = Meter.new()
+    meter.hitFx = 0.5
+    local places, different, slices = {}, 0, 0
+    for _, shape in ipairs(draw(meter, 0).shapes) do
+        local left, top, _, bottom = bounds({ shape }, BODY)
+        if bottom - top > 200 then
+            local at = ("%.1f"):format(left)
+            slices = slices + 1
+            if not places[at] then different = different + 1 end
+            places[at] = true
+        end
+    end
+    assert(slices == 9, slices .. " slices")
+    assert(different >= 7, ("only %d places for 9 slices"):format(different))
+end
+
+-- An open window or clip would spoil what the game and other mods draw after it.
+function tests.a_drawing_error_leaves_imgui_balanced()
+    for _, name in ipairs({ "ImDrawListAddLine", "ImDrawListAddText", "ImDrawListAddQuadFilled" }) do
+        local said, realPrint, record = {}, print
+        ImGui, record = stub.new()
+        ImGui[name] = function() error("no such call") end
+        ImGuiWindowFlags, ImGuiCond = stub.windowFlags, stub.cond
+        GetDisplayResolution = function() return 3440, 1440 end
+        print = function(text) table.insert(said, text) end
+        local meter = Meter.new()
+        meter:hit()
+        local ok, reason = pcall(function()
+            meter:draw(4, "Super")
+            meter:draw(4, "Super")
+        end)
+        print = realPrint
+        assert(ok, name .. " raised: " .. tostring(reason))
+        assert(record.windows == 2 and record.openWindows == 0 and #record.clips == 0, name)
+        assert(#said == 1 and said[1]:find("no such call", 1, true), name .. ": said " .. #said .. " times")
+    end
 end
 
 return tests

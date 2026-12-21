@@ -364,6 +364,19 @@ local function blend(a, b, amount)
     }
 end
 
+-- Clips pushed and not popped yet, so that a drawing error can put them back.
+local openClips = 0
+
+local function pushClip(...)
+    ImGui.PushClipRect(...)
+    openClips = openClips + 1
+end
+
+local function popClip()
+    ImGui.PopClipRect()
+    openClips = openClips - 1
+end
+
 -- Fills letter parts at x, y, skipping those outside the rows from top to bottom.
 local function fill(list, parts, x, y, scale, push, colour, top, bottom)
     for _, part in ipairs(parts) do
@@ -424,13 +437,13 @@ function Meter:drawLetters(list, rank, left, top, unit, screenWidth, screenHeigh
         fill(list, shape.outline, at, y, scale, 0, darkTint, from, to)
         fill(list, shape.pieces, at, y, scale, 0.5, bodyTint, from, to)
         if self.level > 0.5 and level < to then
-            ImGui.PushClipRect(0, level, screenWidth, screenHeight, true)
+            pushClip(0, level, screenWidth, screenHeight, true)
             fill(list, shape.pieces, at, y, scale, 0.5, fillTint, math.max(from, level), to)
-            ImGui.PopClipRect()
+            popClip()
             if levelEnd > from then
-                ImGui.PushClipRect(0, level, screenWidth, levelEnd, true)
+                pushClip(0, level, screenWidth, levelEnd, true)
                 fill(list, shape.pieces, at, y, scale, 0.5, whiteTint, math.max(from, level), math.min(to, levelEnd))
-                ImGui.PopClipRect()
+                popClip()
             end
         end
         for _, line in ipairs(shape.lines) do
@@ -459,7 +472,7 @@ function Meter:drawLetters(list, rank, left, top, unit, screenWidth, screenHeigh
         local from = y - 12 * unit + slice * sliceHeight
         local to = from + sliceHeight
         local slid = x + (noise(slice * 3.3 + jitter) - 0.5) * tear * 70 * unit
-        ImGui.PushClipRect(0, from, screenWidth, to, true)
+        pushClip(0, from, screenWidth, to, true)
         for i = 1, #letters do
             local at = slid + (i - 1) * letterAdvance * scale
             local pieces = shapes[letters:sub(i, i)].pieces
@@ -469,7 +482,7 @@ function Meter:drawLetters(list, rank, left, top, unit, screenWidth, screenHeigh
         for i = 1, #letters do
             letter(shapes[letters:sub(i, i)], slid + (i - 1) * letterAdvance * scale, from, to)
         end
-        ImGui.PopClipRect()
+        popClip()
     end
 end
 
@@ -509,12 +522,22 @@ function Meter:draw(rank, title, questBottom)
         + ImGuiWindowFlags.NoMove
 
     if ImGui.Begin("Style Rank", flags) then
-        local list = ImGui.GetWindowDrawList()
-        -- A slam is bigger than the window, so clip to the screen instead.
-        ImGui.PushClipRect(0, 0, screenWidth, screenHeight, false)
-        self:drawLetters(list, rank, left, top, unit, screenWidth, screenHeight)
-        self:drawTitle(list, title, left, top, unit)
-        ImGui.PopClipRect()
+        local ok, reason = pcall(function()
+            local list = ImGui.GetWindowDrawList()
+            -- A slam is bigger than the window, so clip to the screen instead.
+            pushClip(0, 0, screenWidth, screenHeight, false)
+            self:drawLetters(list, rank, left, top, unit, screenWidth, screenHeight)
+            self:drawTitle(list, title, left, top, unit)
+            popClip()
+        end)
+
+        -- A clip or window left open would spoil what other mods draw after this one.
+        while openClips > 0 do popClip() end
+
+        if not ok and not self.reported then
+            self.reported = true
+            print("[Style Rank] Cannot draw the meter: " .. tostring(reason))
+        end
     end
     ImGui.End()
 end
