@@ -36,6 +36,11 @@ local hurtInterval = 1
 -- whoever or whatever finished it.
 local wornDownDuration = 10
 
+-- Seconds. Nothing lowers the letter while V is locked in a finisher, which takes 3, or much
+-- longer in slow motion. The enemy going down ends it; this is the limit if the game never
+-- says so.
+local finisherLimit = 20
+
 local function atRank(range, rank)
     return range[1] + (range[2] - range[1]) * rank / styleRankMax
 end
@@ -151,6 +156,9 @@ local StylishCombat = {
     downed = {},
     clock = 0,
     damagedAt = {},
+    finished = {},
+    finishing = nil,
+    finishingSince = 0,
     hidden = false,
     sinceSearchCheck = 0,
     styleRank = StyleRank,
@@ -245,6 +253,7 @@ function StylishCombat.new()
 
             if self ~= nil then
                 if byV then StylishCombat:tookDown(self) else StylishCombat:wentDown(self) end
+                StylishCombat:endedFinisher(self)
             end
 
             HitLog.add("reward", self, {
@@ -256,6 +265,7 @@ function StylishCombat.new()
         -- Covers knock-outs the game credits to nobody. The log shows any still unpaid.
         Observe('NPCPuppet', 'OnIncapacitated', function(self)
             StylishCombat:wentDown(self)
+            StylishCombat:endedFinisher(self)
             HitLog.add("down", self, { paid = StylishCombat:wasDowned(self) })
         end)
 
@@ -425,6 +435,10 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
         end
     end
 
+    if hit.finisher == true then
+        self:startedFinisher(target, targetFactor)
+    end
+
     -- Bleeding and quickhacks pay nothing by themselves, but their kills count.
     if hit.killingBlow and hit.byV then
         self:tookDown(target)
@@ -482,6 +496,32 @@ function StylishCombat:tookDown(target)
     end
 end
 
+-- Pays an aimed hit in full, however soon after the last one, once per enemy. The takedown
+-- comes when the enemy dies, so a finisher is worth a headshot kill.
+function StylishCombat:startedFinisher(target, factor)
+    local id = idOf(target)
+
+    if target:IsPlayer() or isCivilian(target) or self.finished[id] then
+        return
+    end
+
+    self.finished[id] = true
+    self.damagedAt[id] = self.clock -- the game may credit the kill to nobody
+    self.finishing, self.finishingSince = id, self.clock
+    self:earn(self:baseIncrease() * factor * preciseFactor)
+    self.meter:hit()
+end
+
+function StylishCombat:endedFinisher(target)
+    if self.finishing == idOf(target) then
+        self.finishing = nil
+    end
+end
+
+function StylishCombat:isFinishing()
+    return self.finishing ~= nil and self.clock - self.finishingSince <= finisherLimit
+end
+
 -- Something other than V finished this enemy, or nothing says who did.
 function StylishCombat:wentDown(target)
     local at = self.damagedAt[idOf(target)]
@@ -496,7 +536,7 @@ function StylishCombat:healed()
 end
 
 function StylishCombat:tookDamage(factor)
-    if self.sinceHurt < hurtInterval then
+    if self.sinceHurt < hurtInterval or self:isFinishing() then
         return
     end
 
@@ -575,6 +615,7 @@ function StylishCombat:reset()
     self.hidden = false
     self.downed = {}
     self.damagedAt = {}
+    self.finished, self.finishing = {}, nil
     self.lastWeapon, self.sameWeaponHits = nil, 0
     self:setActive(false)
     self:setDisplay(false)
@@ -610,7 +651,9 @@ function StylishCombat:baseTickReduction()
 end
 
 function StylishCombat:tick(delta)
-    self:reduceStyle(delta * self:baseTickReduction())
+    if not self:isFinishing() then
+        self:reduceStyle(delta * self:baseTickReduction())
+    end
 
     if self.hidden then
         self:checkForSearch(delta)

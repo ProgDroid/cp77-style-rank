@@ -317,7 +317,11 @@ Known doubts:
 - A highlighted spot stopped by armour loses `BreachHit` but keeps `WeakspotHit`, so it may still
   count as precise.
 - Non-lethal knock-outs reach `RewardKiller` (`nonlethal=true`, nine on 2026-12-21, all paid; eight of
-  them also had the killing blow flag). Grapples are not seen yet. Since
+  them also had the killing blow flag). Grapples are not seen yet.
+  `hitFlag.FinisherTriggered` reaches CET (`finisher=true`, eight times on 2026-12-21), on a hit with no
+  damage. With the animation (attack type 0) the enemy goes down 3 seconds later, 8.4 with Sandevistan on;
+  the mod's clock does not slow down with the game's. A quick finisher
+  (`StrongMelee`) kills in the same frame, and `RewardKiller` may name nobody. Since
   2026-12-21 `OnIncapacitated` pays too, if V damaged the enemy in the last 10 seconds. The log's
   `down` lines with `paid=false` show any that still pay nothing.
 

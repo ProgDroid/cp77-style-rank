@@ -364,6 +364,108 @@ function tests.a_grapple_counts()
     near(game.mod.styleRankPercentage, 50)
 end
 
+-- The game starts a finisher with a hit that does no damage. The enemy dies when the animation
+-- ends, with no further hit.
+local FINISHER = { "DealNoDamage", "FinisherTriggered" }
+
+function tests.a_finisher_pays_like_a_headshot_kill()
+    local finished, shot = frozen(6, 20), frozen(6, 20)
+    land(finished, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    near(finished.mod.styleRankPercentage, 35)
+    assert(finished.mod.meter:tear() > 0, "the blade does not show on the meter")
+    finished.events.onUpdate(3)
+    reward(finished, entity(GANGER, 7), entity(HERO))
+    near(finished.mod.styleRankPercentage, 50)
+
+    land(shot, entity(GANGER, 7), attack(HERO, GUN, { "Headshot", "WasKillingBlow" }))
+    near(shot.mod.styleRankPercentage, 50)
+end
+
+-- A finisher usually follows a quick combo.
+function tests.a_finisher_pays_in_full_right_after_a_hit()
+    local game = frozen(6, 20)
+    land(game, entity(GANGER, 7), attack(HERO, GUN))
+    game.events.onUpdate(0.1)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    near(game.mod.styleRankPercentage, 45)
+end
+
+function tests.only_a_finisher_by_V_on_an_enemy_pays()
+    local game = frozen(6, 20)
+    land(game, entity(HERO), attack(GANGER, GUN, FINISHER))
+    land(game, entity(GANGER, 7), attack(GANGER, GUN, FINISHER))
+    land(game, crowd(), attack(HERO, GUN, FINISHER))
+    near(game.mod.styleRankPercentage, 20)
+end
+
+-- A blow can knock the enemy out just before the finisher begins.
+function tests.a_finisher_on_a_knocked_out_enemy_pays_once()
+    local game = frozen(6, 20)
+    reward(game, entity(GANGER, 8), entity(HERO))
+    for _ = 1, 2 do land(game, entity(GANGER, 8), attack(HERO, GUN, FINISHER)) end
+    near(game.mod.styleRankPercentage, 50)
+    reward(game, entity(GANGER, 8), entity(HERO))
+    near(game.mod.styleRankPercentage, 50)
+end
+
+-- A quick finisher kills in the same frame, and the game may credit nobody.
+function tests.a_finisher_credited_to_nobody_pays_the_takedown()
+    local game = frozen(6, 20)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    reward(game, entity(GANGER, 7), nil)
+    near(game.mod.styleRankPercentage, 50)
+end
+
+-- V is locked in the animation: no drain, and no cost for a hit that cannot be dodged.
+function tests.nothing_lowers_the_letter_during_a_finisher()
+    local game = fight(6, 20)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    wait(game, 1.5)
+    reward(game, entity(GANGER, 9), entity(GANGER))
+    land(game, entity(HERO), attack(GANGER, GUN))
+    wait(game, 1.5)
+    near(game.mod.styleRankPercentage, 35)
+    assert(game.mod.meter.shake == 0)
+
+    reward(game, entity(GANGER, 7), entity(HERO))
+    near(game.mod.styleRankPercentage, 50)
+    game.events.onUpdate(0.5)
+    near(game.mod.styleRankPercentage, 44)
+    land(game, entity(HERO), attack(GANGER, GUN))
+    near(game.mod.styleRankPercentage, 9)
+end
+
+function tests.an_enemy_going_down_uncredited_ends_the_freeze()
+    local game = fight(6, 20)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    game.before.NPCPuppet.OnIncapacitated(entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 50)
+    game.events.onUpdate(0.5)
+    near(game.mod.styleRankPercentage, 44)
+end
+
+-- Sandevistan slows the animation down with everything else; 8.4 seconds were seen.
+function tests.the_freeze_has_a_limit()
+    local game = fight(6, 60)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    game.events.onUpdate(19.5)
+    near(game.mod.styleRankPercentage, 75)
+    game.events.onUpdate(1) -- the game never said that the enemy went down
+    near(game.mod.styleRankPercentage, 63)
+end
+
+function tests.a_new_fight_starts_unfrozen()
+    local game = fight(6, 60)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
+    game.mod.styleRankPercentage = 50
+    game.events.onUpdate(1)
+    near(game.mod.styleRankPercentage, 49)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, FINISHER))
+    near(game.mod.styleRankPercentage, 3)
+end
+
 -- The ids are new uint64_t values on every read, which Lua tables tell apart.
 function tests.one_takedown_per_enemy()
     local game = frozen(0, 10)
@@ -967,6 +1069,13 @@ function tests.heals_are_logged()
     local health = logged(game, "health")
     assert(#health == 1, #health .. " health lines")
     has(health[1], "healthDifference=30")
+end
+
+function tests.a_finisher_is_logged()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER), attack(HERO, GUN, FINISHER))
+    wait(game, 1.1)
+    has(logged(game, "hit")[1], "finisher=true", "after=0:64.0")
 end
 
 function tests.cyberware_use_is_logged()

@@ -108,6 +108,34 @@ takedowns that a slow, heavy weapon brings.
   target. It is removed once the open points below are settled.
 - The amounts sit together at the top of `init.lua`, so that tuning is one edit.
 
+## Finishers, added 2026-12-21
+
+**Why:** the owner asked for a bonus. A finisher paid the takedown only (32 at B), less than half of a
+headshot kill (73), and the letter drained 14 points during the 3 seconds of animation.
+
+**What the game does:** `FinisherAttackEvents.ApplyFinisher` (`finisher.script`) queues a fake hit with
+`DealNoDamage` and `FinisherTriggered`, plays the animation and marks the enemy for death. The mod
+skipped that hit, because it does no damage.
+
+**Rule:** that hit pays like an aimed hit, once per enemy, in full however soon after the last hit, and
+leaves the rapid-hit and repetition counts alone. The takedown pays when the enemy dies, as before. So a
+finisher is worth a headshot kill: 94 at D, 73 at B, 30 at SSS.
+
+**Nothing lowers the letter during the animation** (the owner's request, after playing the first version:
+the drain ate the bonus). That covers the drain and being hit, since V is locked in place and cannot
+dodge; three of six animations in the log had a hit that cost 15 to 20. It lasts from the hit with the
+flag until that enemy goes down, 3.0 to 3.1 seconds in all six, and at most 20 if the game never says so.
+The limit was 5 at first, but Sandevistan slows the animation too: one took 8.4 seconds, and the letter
+drained for the last 3.4 of them.
+
+**Seen in the log of 2026-12-21, eight finishers:**
+
+- Quick finishers carry the flag too (attack type `StrongMelee`) and kill in the same frame. One of the
+  two was credited to nobody and paid no takedown, so starting a finisher now counts as wearing the
+  enemy down.
+- One began 0.06 seconds after the blow that knocked the enemy out. The first version paid nothing extra
+  for that; now it pays the aimed hit, and the takedown is not paid again.
+
 ## Not known until it is played
 
 The log should settle these in one session with a kill, a non-lethal knock-out, a grapple and a

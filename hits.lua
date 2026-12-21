@@ -67,6 +67,8 @@ function Hits.read(target, event)
         weakspot = weakspot,
         precise = headshot or breach == true or weakspot == true,
         killingBlow = data:HasFlag(hitFlag.WasKillingBlow),
+        -- The first moment of a finisher. It does no damage; the enemy dies when the animation ends.
+        finisher = unseen(function() return data:HasFlag(hitFlag.FinisherTriggered) end),
         weapon = weaponOf(data) -- a string key, Hits.unknown, or nil for none
     }
 end
