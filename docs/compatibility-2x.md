@@ -301,8 +301,9 @@ Known doubts:
 - `TankTurret` weak spots are not counted: the class has no function of its own to observe.
 - A highlighted spot stopped by armour loses `BreachHit` but keeps `WeakspotHit`, so it may still
   count as precise.
-- Whether a non-lethal knock-out reaches either the killing blow flag or `RewardKiller`. The log's
-  `down` lines show any that neither caught.
+- Whether a non-lethal knock-out reaches either the killing blow flag or `RewardKiller`. Since
+  2026-12-21 `OnIncapacitated` pays too, if V damaged the enemy in the last 10 seconds. The log's
+  `down` lines with `paid=false` show any that still pay nothing.
 
 ## Tuning, once it runs
 

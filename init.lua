@@ -32,6 +32,10 @@ local repetitionFloor = 0.7
 local fullHitInterval = 1
 local hurtInterval = 1
 
+-- Seconds. An enemy that goes down this soon after V last damaged it is V's takedown,
+-- whoever or whatever finished it.
+local wornDownDuration = 10
+
 local function atRank(range, rank)
     return range[1] + (range[2] - range[1]) * rank / styleRankMax
 end
@@ -145,6 +149,8 @@ local StylishCombat = {
     lastHitPay = 0,
     lastHitPrecise = false,
     downed = {},
+    clock = 0,
+    damagedAt = {},
     hidden = false,
     sinceSearchCheck = 0,
     styleRank = StyleRank,
@@ -237,8 +243,8 @@ function StylishCombat.new()
         Observe('ScriptedPuppet', 'RewardKiller', function(self, killer, killType, nonlethal)
             local byV, before = killer ~= nil and killer:IsPlayer(), StylishCombat:standing()
 
-            if self ~= nil and byV then
-                StylishCombat:tookDown(self)
+            if self ~= nil then
+                if byV then StylishCombat:tookDown(self) else StylishCombat:wentDown(self) end
             end
 
             HitLog.add("reward", self, {
@@ -247,8 +253,9 @@ function StylishCombat.new()
             })
         end)
 
-        -- Shows knock-outs that neither the killing blow nor the game's credit caught.
+        -- Covers knock-outs the game credits to nobody. The log shows any still unpaid.
         Observe('NPCPuppet', 'OnIncapacitated', function(self)
+            StylishCombat:wentDown(self)
             HitLog.add("down", self, { paid = StylishCombat:wasDowned(self) })
         end)
 
@@ -375,6 +382,11 @@ local function isCivilian(target)
     return target:IsVendor() or target:IsCrowd()
 end
 
+-- The hash is a 64-bit number, which as a table key only ever equals itself.
+local function idOf(target)
+    return tostring(entEntity.GetEntityID(target).hash)
+end
+
 -- hit comes from Hits.read.
 function StylishCombat:scoreHit(target, hit, targetFactor)
     if hit == nil then
@@ -382,6 +394,10 @@ function StylishCombat:scoreHit(target, hit, targetFactor)
     end
 
     -- Hits on the dead carry noDamage, as do normal landings.
+    if not hit.noDamage and hit.byV then
+        self.damagedAt[idOf(target)] = self.clock
+    end
+
     if not hit.noDamage and not hit.effect then
         if hit.onV then
             self:scoreHitOnV(hit)
@@ -427,11 +443,6 @@ function StylishCombat:scoreWeakSpot(part, hit)
     self:scoreHit(owner, hit, factorTarget(owner))
 end
 
--- The hash is a 64-bit number, which as a table key only ever equals itself.
-local function idOf(target)
-    return tostring(entEntity.GetEntityID(target).hash)
-end
-
 function StylishCombat:wasDowned(target)
     return self.downed[idOf(target)] == true
 end
@@ -452,6 +463,15 @@ function StylishCombat:tookDown(target)
     if not self.downed[id] then
         self.downed[id] = true
         self:earn(atRank(takedownPay, self.styleRank.rank))
+    end
+end
+
+-- Something other than V finished this enemy, or nothing says who did.
+function StylishCombat:wentDown(target)
+    local at = self.damagedAt[idOf(target)]
+
+    if at ~= nil and self.clock - at <= wornDownDuration then
+        self:tookDown(target)
     end
 end
 
@@ -538,6 +558,7 @@ end
 function StylishCombat:reset()
     self.hidden = false
     self.downed = {}
+    self.damagedAt = {}
     self.lastWeapon, self.sameWeaponHits = nil, 0
     self:setActive(false)
     self:setDisplay(false)
@@ -593,6 +614,7 @@ function StylishCombat:checkForSearch(delta)
 end
 
 function StylishCombat:passTime(delta)
+    self.clock = self.clock + delta
     self.sinceEarned = self.sinceEarned + delta
     self.sinceHit = self.sinceHit + delta
     self.sinceHurt = self.sinceHurt + delta

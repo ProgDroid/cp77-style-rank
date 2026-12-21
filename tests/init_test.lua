@@ -148,7 +148,7 @@ function tests.dealing_damage_tears()
     local game = fight()
     land(game, entity(GANGER), attack(HERO, GUN))
     near(game.mod.styleRankPercentage, 86)
-    assert(game.mod.meter.hitFx == 1 and game.mod.meter.slam == 0)
+    assert(game.mod.meter.hitFx == 1 and game.mod.meter.slam == 0 and game.mod.meter.shake == 0)
 end
 
 function tests.rank_up_slams()
@@ -394,6 +394,85 @@ function tests.nobody_else_is_paid()
     near(game.mod.styleRankPercentage, 10)
 end
 
+local function goDown(game, victim)
+    game.before.NPCPuppet.OnIncapacitated(victim)
+end
+
+-- As in the first logged session: V's last hit, then 9.5 s until something else finished it.
+function tests.an_enemy_v_wore_down_pays()
+    for _, killer in ipairs({ entity(GANGER, 50), false }) do
+        local game = frozen(0, 10)
+        land(game, entity(GANGER, 7), attack(HERO, GUN))
+        wait(game, 9.5)
+        reward(game, entity(GANGER, 7), killer or nil)
+        near(game.mod.styleRankPercentage, 86)
+        goDown(game, entity(GANGER, 7))
+        near(game.mod.styleRankPercentage, 86)
+    end
+end
+
+function tests.a_worn_down_enemy_without_a_killer_pays()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN))
+    wait(game, 9.5)
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 86)
+end
+
+function tests.wearing_down_is_forgotten_after_ten_seconds()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN))
+    wait(game, 10.1)
+    reward(game, entity(GANGER, 7), entity(GANGER, 50))
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 46)
+end
+
+function tests.bleeding_keeps_an_enemy_worn_down()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN))
+    wait(game, 8)
+    land(game, entity(GANGER, 7), attack(HERO, EFFECT))
+    wait(game, 8)
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 86)
+end
+
+function tests.only_damage_wears_an_enemy_down()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN, { "DealNoDamage" }))
+    land(game, entity(GANGER, 7), attack(GANGER, GUN))
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 10)
+    land(game, entity(GANGER, 8), attack(HERO, GUN))
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 46)
+end
+
+function tests.a_weak_spot_wears_its_owner_down()
+    local game = frozen(6)
+    hitWeakSpot(game, weakSpot(entity(GANGER, 7)), attack(HERO, GUN))
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 80)
+end
+
+function tests.a_worn_down_civilian_pays_nothing()
+    local game = frozen(0)
+    land(game, crowd(), attack(HERO, GUN))
+    reward(game, crowd(), entity(GANGER, 50))
+    goDown(game, crowd())
+    near(game.mod.styleRankPercentage, 35)
+end
+
+function tests.a_new_fight_forgets_who_was_worn_down()
+    local game = frozen(0, 10)
+    land(game, entity(GANGER, 7), attack(HERO, GUN))
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 2)
+    game.before.PlayerPuppet.OnCombatStateChanged(nil, 1)
+    goDown(game, entity(GANGER, 7))
+    near(game.mod.styleRankPercentage, 0)
+end
+
 function tests.a_weak_spot_object_is_precise()
     for _, flags in ipairs({ {}, KILL }) do -- the killing blow is to the part, not the enemy
         local game = frozen(6)
@@ -441,6 +520,15 @@ function tests.civilian_and_enemy_in_one_blast()
     local game = frozen(0)
     land(game, crowd(), attack(HERO, GUN))
     land(game, entity(GANGER), attack(HERO, GUN))
+    near(game.mod.styleRankPercentage, 71)
+end
+
+function tests.pellets_split_between_civilians_and_enemies()
+    local game = frozen(0)
+    for _ = 1, 4 do
+        land(game, crowd(), attack(HERO, GUN))
+        land(game, entity(GANGER), attack(HERO, GUN))
+    end
     near(game.mod.styleRankPercentage, 71)
 end
 
@@ -571,6 +659,13 @@ function tests.other_heals_cost_nothing()
     game.before.UseConsumableEffector.ActionOn({}, entity(HERO))
     game.before.UseConsumableEffector.RepeatedAction({}, entity(HERO))
     near(game.mod.styleRankPercentage, 50)
+end
+
+function tests.an_automatic_heal_alongside_an_item_adds_nothing()
+    local game = frozen(0)
+    game.before.ItemActionsHelper[HEAL_ITEM](entity(HERO), {})
+    game.before.UseConsumableEffector.ActionOn({}, entity(HERO))
+    near(game.mod.styleRankPercentage, 46.25)
 end
 
 function tests.drain_rank_down_has_no_slam()
