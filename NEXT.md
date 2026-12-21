@@ -6,14 +6,12 @@ shots pay extra, kills and knock-outs pay a bonus, spraying is worth much less, 
 retuned for 2.x so that a scrappy fight should land around B. It is already in the game folder, with a
 temporary log of every hit.
 
-Your first logged session (tonight) climbed from D to S in one fight. Headshots, the Relic's weak spots
-and kills all paid as planned. Knock-outs, grapples and blocked bullets have not turned up in the log yet.
+Two logged sessions both reached S. Headshots, the Relic's weak spots, kills, non-lethal knock-outs and
+the slow drop for repeating a weapon all work as planned. Automatic heals cost nothing, as planned, but
+**healing items cost nothing either**: the mod does not notice them yet.
 
-New since then, not played yet, already in the game folder: a shotgun blast on a civilian costs once,
-only healing items you use cost style, repeating one weapon slowly pays less, and an enemy you wore
-down pays its bonus even when something else finishes it. The meter should look the same as before,
-but its drawing code changed a little: if drawing ever fails, it now says so once in the console and
-leaves other mods' windows alone.
+New, not played yet, already in the game folder: the game's own message on each rank up is gone, being
+hit costs more at the high ranks, and the log records each step of using a healing item.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -40,23 +38,22 @@ The scoring:
 - Using a healing item costs a little. Heals that happen by themselves (cyberware, perks) cost nothing.
 - Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
   It also pays when something else finishes an enemy you damaged in the last 10 seconds.
-- Being hit costs 5 at D, up to 25 at SSS, at most once a second. Attacks you dodge, block or deflect
+- Being hit costs 5 at D, up to 35 at SSS, at most once a second. Attacks you dodge, block or deflect
   cost nothing.
 - The meter drains 1 point a second at D, up to 12 at SSS.
 
 ## Try this
 1. Reload the mods from the Cyber Engine Tweaks window, outside a fight, or restart the game.
-2. In one or two fights, try what the first log did not show: a knock-out with a non-lethal weapon, a
-   grapple, and a bullet you block or deflect with a blade.
-3. Count how many enemies you knocked out rather than killed, and tell me, with how the letter felt.
-   `hits.log` in the mod's folder records the rest; it starts empty each time the mod loads, so copy it
-   somewhere before reloading if a fight was interesting.
-4. In one fight, use a healing item once. If you have Biomonitor or Second Heart, let it heal you too.
-5. Fight one stretch with a single gun, then one switching guns now and then, and compare how the
-   letter climbs. Holster your gun and draw it again once.
-6. If you come across a quest with a lot of text, look at where the letter goes.
+2. Lose some health, use a healing item once, and tell me. It does not need a fight. That is all I need
+   to find out why the mod misses it.
+3. Have a fight and see whether the top ranks feel right when you get shot a lot. `hits.log` in the mod's
+   folder records it; it starts empty each time the mod loads, so copy it somewhere before reloading if
+   a fight was interesting.
+4. If it comes up: a grapple, or a shotgun blast that catches a civilian.
+5. If you come across a quest with a lot of text, look at where the letter goes.
 
 ## Things you might notice
+- Using a healing item does not lower the letter yet. That is the bug above.
 - The meter can change place when the quest text changes. That is on purpose.
 - Shooting a patrol cop costs style, like a civilian. You chose that. Cops who come after you do pay.
 - In a fast burst, some hits do not tear the letter. They still score. That is on purpose, or automatic
@@ -86,8 +83,6 @@ The scoring:
 - The meter ever stays away after you close the scanner. It happened once, after reloading the mods
   without restarting the game, and I did not find out why.
 - The meter shows up while the quickhack list is open. I suspect it can.
-- Using a healing item does not lower the letter at all. The mod may not be catching it; the log will
-  tell.
 - Sticking to one gun feels punishing, or switching feels pointless.
 
 ## Housekeeping
@@ -100,16 +95,20 @@ The scoring:
 - The planned work is in Beads: `bd ready` shows what can start now. Nearly all of it waits for the
   logged session above.
 - Balance changes can now be tried outside the game: `tools/balance-sim/` runs the mod's real scoring
-  through a set of made-up fights and prints the rank each reaches.
+  through a set of made-up fights and prints the rank each reaches. It can also replay your fight of
+  2026-12-21.
 
 ## Known rough edges
 - Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
 - The meter's place was only measured at 3440x1440.
 - The fading of old hits and all of the new scoring were only checked outside the game.
-- Highlighted spots, robot weak spots, knock-outs and blocked bullets come from reading the game's scripts;
-  the log will show whether they arrive.
+- Grapples and blocked or deflected bullets come from reading the game's scripts and have not been seen in
+  the log. Your V cannot block bullets with a blade, so that one may stay open.
 
 ## Feedback log
+- 2026-12-21: Played a fight with more weapons. S felt roughly earned, but the scoring may be a bit too
+  generous. Used a healing item twice (the mod missed both). V cannot block bullets with a blade and gets
+  shot in melee. Decided: no more message from the game on a rank up, the meter shows it well enough.
 - 2026-12-21: The civilians, heals and repetition change is not tested yet; the logged session will
   come when there is time. Decided: an enemy you damaged in the last 10 seconds pays the takedown
   bonus when something else finishes it.
