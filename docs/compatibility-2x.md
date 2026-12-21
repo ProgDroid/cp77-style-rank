@@ -166,13 +166,22 @@ Run the probe; it prints each of these and collects the distinct values.
 
 ### Heals the player triggers, added 2026-12-20
 
-- [ ] `Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', ...)` fires when V uses a
-      healing item. **It does not**, and until that is fixed heals cost nothing. On 2026-12-21 the owner
-      used an item twice (rises of +20.2 and +30.8 with no `autoheal`) and there was no `heal` line.
-      The name is not the reason: the installed 2.51 `final.redscripts` has exactly this full name,
-      its only caller is `ConsumableUseEvents.OnUpdate`, and CET 1.39.2 writes `Function ... does not
-      exist` to `scripting.log` for a name it cannot find, which it did not. The log now marks each
-      step (`healstart`, `healuse`, `itemaction`, `healcharge`) to show where it goes quiet.
+- The heal button has two routes. Inhalers and injectors go through the use animation
+      (`ConsumableUseEvents.OnUpdate`) to `ItemActionsHelper.UseHealCharge`. Healing cyberware, which is
+      Blood Pump, goes straight from `EquipmentSystemPlayerData.WeaponManipulation` to
+      `ItemActionsHelper.UseItem`, with no animation and another action (`UseAction`).
+- [x] Why the owner's heals gave no `heal` line on 2026-12-21: V has Blood Pump (confirmed by the owner)
+      and only the first route was hooked. With each step marked in the log, one heal gave
+      `ProcessItemAction` in the same frame as the rise (+16.5), and no use animation, `UseHealCharge` or
+      `UseHealChargeAction.CompleteAction`. The markers are gone again.
+- [x] `Observe('ItemActionsHelper', 'UseItem;GameObjectItemID', ...)` charges Blood Pump. Seen 2026-12-21:
+      two `heal` lines with `type=gamedataItemType : Cyb_HealingAbility`, 3.8 points at D and 7.5 at C as
+      designed. The second had no `health` line, so a heal that restores little or nothing costs too.
+      Sandevistan showed twice as `useitem` (type `Cyberware`) and cost nothing. Berserk and optical
+      camo take the same route and were not tried. A press with no charges
+      left never gets this far; the game stops it in `IsUsingConsumableRestricted`.
+- [ ] `Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', ...)` fires for an inhaler or
+      injector. Not seen in game: it needs Blood Pump taken out.
 - [x] `UseConsumableEffector.ActionOn` / `RepeatedAction` (`autoheal` in the log) reach CET. Seen
       2026-12-21: six, each with a `health` line in the same frame (+32.9 five times, +41.0 once),
       and none cost style. Five came in the frame V was hit and one in the frame of a takedown, so

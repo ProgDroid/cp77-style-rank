@@ -259,15 +259,32 @@ function StylishCombat.new()
             HitLog.add("down", self, { paid = StylishCombat:wasDowned(self) })
         end)
 
-        -- Only a heal the player triggers costs style. The healing item's use animation is the
-        -- only caller of this static function (no self). CET needs a scripted static's full
-        -- name: the name, then its parameters' types. The action it runs is also fired by
-        -- UseConsumableEffector without the player, so it is not observed. See
+        -- Only a heal the player triggers costs style, and the heal button has two routes. Both are
+        -- static functions, so there is no self, and CET needs a scripted static's full name: the
+        -- name, then its parameters' types. UseConsumableEffector heals without the player and
+        -- calls neither. See
         -- docs/superpowers/specs/2026-12-20-civilians-heals-repetition-design.md.
-        Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', function()
-            local before = StylishCombat:standing()
+        local function playerHeals(fields)
+            fields.before = StylishCombat:standing()
             StylishCombat:healed()
-            HitLog.add("heal", Game.GetPlayer(), { before = before, after = StylishCombat:standing() })
+            fields.after = StylishCombat:standing()
+            HitLog.add("heal", Game.GetPlayer(), fields)
+        end
+
+        -- A healing item, once its use animation gets there.
+        Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', function()
+            playerHeals({})
+        end)
+
+        -- Healing cyberware (Blood Pump) replaces the item and has no animation. All other
+        -- cyberware V activates comes through here too.
+        Observe('ItemActionsHelper', 'UseItem;GameObjectItemID', function(_, itemID)
+            local itemType = RPGManager.GetItemType(itemID)
+            if itemType == gamedataItemType.Cyb_HealingAbility then
+                playerHeals({ type = itemType })
+            else
+                HitLog.add("useitem", Game.GetPlayer(), { type = itemType })
+            end
         end)
 
         -- Logged only, to show which automatic heals reach CET.
@@ -276,19 +293,6 @@ function StylishCombat.new()
         end
         Observe('UseConsumableEffector', 'ActionOn', automaticHeal)
         Observe('UseConsumableEffector', 'RepeatedAction', automaticHeal)
-
-        -- Logged only. On 2026-12-21 two heals by item reached no hook above, so these mark
-        -- each step the game takes from the heal button on, to show where it goes quiet.
-        local function healStep(class, name, step)
-            ObserveAfter(class, name, function(self)
-                local ok, item = pcall(function() return ItemID.GetTDBID(self.activeConsumable).hash end)
-                HitLog.add(step, Game.GetPlayer(), { item = ok and item or nil })
-            end)
-        end
-        healStep('ConsumableStartupEvents', 'OnEnter', "healstart")
-        healStep('ConsumableUseEvents', 'OnEnter', "healuse")
-        healStep('ItemActionsHelper', 'ProcessItemAction;GameInstanceGameObjectgameItemDataTweakDBIDBool', "itemaction")
-        healStep('UseHealChargeAction', 'CompleteAction', "healcharge")
 
         -- A rise in health costs nothing by itself: it cannot tell who healed. Logged only.
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)

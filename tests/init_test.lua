@@ -12,6 +12,7 @@ local HERO_ID = 1
 
 -- A scripted static is observed by its full name: the name, then its parameters' types.
 local HEAL_ITEM = "UseHealCharge;GameObjectItemID"
+local USE_ITEM = "UseItem;GameObjectItemID"
 
 -- Keeps hooks by class and function, as the game does.
 local function hookInto(hooks)
@@ -51,6 +52,8 @@ local function loadMod()
     hitFlag = setmetatable({}, { __index = function(_, name) return name end })
     entEntity = { GetEntityID = function(entity) return { hash = ffi.new("uint64_t", entity.id) } end }
     ItemID = { GetTDBID = function(itemID) return itemID end }
+    gamedataItemType = { Cyb_HealingAbility = "healing cyberware", Cyb_Ability = "cyberware" }
+    RPGManager = { GetItemType = function(itemID) return itemID.type end }
     gamedataNPCHighLevelState = { Alerted = "alerted", Combat = "combat", Relaxed = "relaxed" }
     local hero = { kind = HERO, id = HERO_ID, GetNPCsAroundObject = function() return game.around end }
     Game = { GetPlayer = function() return hero end }
@@ -652,6 +655,21 @@ function tests.a_healing_item_costs()
     assert(game.mod.meter.shake == 0)
 end
 
+-- Blood Pump takes over the heal button and skips the healing item's functions.
+function tests.healing_cyberware_costs_like_a_healing_item()
+    local game = frozen(0, 50)
+    game.before.ItemActionsHelper[USE_ITEM](entity(HERO), { type = gamedataItemType.Cyb_HealingAbility })
+    near(game.mod.styleRankPercentage, 46.25)
+    assert(game.mod.meter.shake == 0)
+end
+
+-- Sandevistan, Berserk and optical camo are used through the same function.
+function tests.other_cyberware_costs_nothing()
+    local game = frozen(0, 50)
+    game.before.ItemActionsHelper[USE_ITEM](entity(HERO), { type = gamedataItemType.Cyb_Ability })
+    near(game.mod.styleRankPercentage, 50)
+end
+
 -- Biomonitor, Second Heart and perks. The effector fires a healing item without the player.
 function tests.other_heals_cost_nothing()
     local game = frozen(0)
@@ -951,19 +969,14 @@ function tests.heals_are_logged()
     has(health[1], "healthDifference=30")
 end
 
--- Each step the game takes between the heal button and the health going up.
-function tests.the_steps_of_a_heal_are_logged_and_cost_nothing()
+function tests.cyberware_use_is_logged()
     local game = frozen(0, 50)
-    game.after.ConsumableStartupEvents.OnEnter({})
-    game.after.ConsumableUseEvents.OnEnter({ activeConsumable = { hash = 5, length = 1 } })
-    game.after.ItemActionsHelper["ProcessItemAction;GameInstanceGameObjectgameItemDataTweakDBIDBool"]()
-    game.after.UseHealChargeAction.CompleteAction({})
-    near(game.mod.styleRankPercentage, 50)
+    game.before.ItemActionsHelper[USE_ITEM](entity(HERO), { type = gamedataItemType.Cyb_HealingAbility })
+    game.before.ItemActionsHelper[USE_ITEM](entity(HERO), { type = gamedataItemType.Cyb_Ability })
     wait(game, 1.1)
-    for _, step in ipairs({ "healstart", "healuse", "itemaction", "healcharge" }) do
-        assert(#logged(game, step) == 1, step)
-    end
-    has(logged(game, "healuse")[1], "item=5")
+    assert(#logged(game, "heal") == 1 and #logged(game, "useitem") == 1)
+    has(logged(game, "heal")[1], "before=0:50.0", "after=0:46.2", "type=healing cyberware")
+    has(logged(game, "useitem")[1], "type=cyberware")
 end
 
 function tests.an_unpaid_knock_out_is_visible()

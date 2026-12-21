@@ -42,6 +42,8 @@ read_globals = {
     "gamedataNPCHighLevelState",
     "hitFlag",
     "ItemID",
+    "RPGManager",
+    "gamedataItemType",
 
     -- Logging
     "spdlog",
@@ -53,7 +55,7 @@ files["tests/"] = {
         "io",
         "Game", "GetDisplayResolution", "GetMod", "ImGui", "ImGuiCond", "ImGuiWindowFlags",
         "Observe", "ObserveAfter", "entEntity", "inkWidgetRef", "print", "gamedataAttackType", "gamedataNPCHighLevelState", "hitFlag",
-        "ItemID", "registerForEvent",
+        "ItemID", "RPGManager", "gamedataItemType", "registerForEvent",
     },
 }
 

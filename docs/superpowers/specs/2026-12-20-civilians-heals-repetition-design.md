@@ -48,6 +48,12 @@ rise in health above 1 (`health`), so one session shows which of them reach CET.
 differently), heals cost nothing. That is the safer mistake, and the log shows it as `health` lines with no
 `heal` line.
 
+**Added 2026-12-21:** healing cyberware (Blood Pump) takes over the heal button and never reaches
+`UseHealCharge`; it goes to the static `ItemActionsHelper.UseItem` instead. The player still presses the
+button, so it costs the same. That function also runs every other cyberware V activates, so the mod
+charges only the item type `Cyb_HealingAbility`. `UseConsumableEffector` calls neither function, so
+automatic heals stay free with Blood Pump too.
+
 **Left out:** the old inhalers and injectors (`Items.Old_Inhaler`, `Items.Old_Injector`) go through
 `ConsumeItem` instead, and so does food. They are rare in a fight and cost nothing.
 
