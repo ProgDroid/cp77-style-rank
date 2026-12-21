@@ -1,20 +1,14 @@
 # NEXT
 
 ## Where we are
-The meter looks right and behaves right in stealth. New and not played yet: headshots and other aimed
-shots pay extra, kills and knock-outs pay a bonus, spraying is worth much less, and the numbers are
-retuned for 2.x so that a scrappy fight should land around B. It is already in the game folder, with a
-temporary log of every hit.
+The meter looks right, and after a third logged session that reached S you said the balance feels good.
+Headshots, the Relic's weak spots, kills, non-lethal knock-outs, enemies you wore down and the slow drop
+for repeating a weapon all work as planned in game. Healing yourself costs a little style, Blood Pump
+included; heals that happen by themselves cost nothing. The mod still writes a temporary log of every hit.
 
-Two logged sessions both reached S. Headshots, the Relic's weak spots, kills, non-lethal knock-outs and
-the slow drop for repeating a weapon all work as planned. Automatic heals cost nothing, as planned.
-Your own heals cost nothing either, which was a bug: Blood Pump takes over the heal button and works
-differently inside the game from an inhaler, and the mod only watched for inhalers.
-
-That is fixed and seen in game: healing costs a little style, and Sandevistan does not.
-
-New, not judged yet, already in the game folder: the game's own message on each rank up is gone, and
-being hit costs more at the high ranks.
+A finisher now pays as much as a headshot kill, and nothing lowers the letter while its animation plays.
+You have seen both work. New, not played yet, already in the game folder: the letter also stands still for
+the whole animation when Sandevistan slows it down.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -42,14 +36,16 @@ The scoring:
   themselves (cyberware, perks) cost nothing.
 - Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
   It also pays when something else finishes an enemy you damaged in the last 10 seconds.
+- A finisher pays like a headshot kill: about half as the blade goes in, the rest when the enemy dies.
+  During the animation the letter does not drain, and being hit costs nothing.
 - Being hit costs 5 at D, up to 35 at SSS, at most once a second. Attacks you dodge, block or deflect
   cost nothing.
 - The meter drains 1 point a second at D, up to 12 at SSS.
 
 ## Try this
-1. Have a longer fight and see whether the top ranks feel right when you get shot a lot. `hits.log` in the
-   mod's folder records it; it starts empty each time the mod loads, so copy it somewhere before
-   reloading if a fight was interesting.
+1. Reload the mods outside a fight, then do a finisher with Sandevistan on. The letter should stand still
+   until the enemy dies. `hits.log` in the mod's folder records it; it starts empty each time the mod
+   loads, so tell me before reloading.
 2. If it comes up: a grapple, or a shotgun blast that catches a civilian.
 3. If you come across a quest with a lot of text, look at where the letter goes.
 
@@ -63,6 +59,9 @@ The scoring:
   game itself reports the fight as over then.
 - Ricochets earn nothing extra.
 - Grenades always pay in full: the game does not say which grenade a hit came from.
+- The second jump of a finisher comes when the game counts the enemy as dead, at the end of the
+  animation. That can be a moment after the blow looks deadly.
+- A quick finisher, without the long animation, pays the same, all at once.
 - Healing costs style even when you are at full health.
 - Old inhalers and injectors, and food, cost nothing when you use them.
 - Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
@@ -94,8 +93,7 @@ The scoring:
   version of this mod there uses.
 - A full screenshot is the quickest way to report something about the look. The meter can now be drawn over
   it without starting the game.
-- The planned work is in Beads: `bd ready` shows what can start now. Nearly all of it waits for the
-  logged session above.
+- The planned work is in Beads: `bd ready` shows what can start now.
 - Balance changes can now be tried outside the game: `tools/balance-sim/` runs the mod's real scoring
   through a set of made-up fights and prints the rank each reaches. It can also replay your fight of
   2026-12-21.
@@ -109,6 +107,12 @@ The scoring:
   the log. Your V cannot block bullets with a blade, so that one may stay open.
 
 ## Feedback log
+- 2026-12-21: The letter standing still during a finisher looks and feels good. The second jump feels a bit
+  late; accepted, since it waits for the enemy to die.
+- 2026-12-21: The finisher bonus works, but the letter drained during the animation, so it ended about where
+  it started. Decided: the letter stands still during the animation.
+- 2026-12-21: A longer fight (three minutes, 125 hits taken, best S 67%) feels good, so the balance stays.
+  Asked for: a finisher should give bonus points.
 - 2026-12-21: Healing with Blood Pump now lowers the letter, and Sandevistan does not. Confirmed in game.
 - 2026-12-21: Started a fight, took fall damage and healed: the mod missed it again, and the log showed why.
   V has Blood Pump installed.
