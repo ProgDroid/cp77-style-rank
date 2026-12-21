@@ -10,7 +10,10 @@ Your first logged session (tonight) climbed from D to S in one fight. Headshots,
 and kills all paid as planned. Knock-outs, grapples and blocked bullets have not turned up in the log yet.
 
 New since then, not played yet, already in the game folder: a shotgun blast on a civilian costs once,
-only healing items you use cost style, and repeating one weapon slowly pays less.
+only healing items you use cost style, repeating one weapon slowly pays less, and an enemy you wore
+down pays its bonus even when something else finishes it. The meter should look the same as before,
+but its drawing code changed a little: if drawing ever fails, it now says so once in the console and
+leaves other mods' windows alone.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -36,6 +39,7 @@ The scoring:
   costs once.
 - Using a healing item costs a little. Heals that happen by themselves (cyberware, perks) cost nothing.
 - Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
+  It also pays when something else finishes an enemy you damaged in the last 10 seconds.
 - Being hit costs 5 at D, up to 25 at SSS, at most once a second. Attacks you dodge, block or deflect
   cost nothing.
 - The meter drains 1 point a second at D, up to 12 at SSS.
@@ -65,8 +69,8 @@ The scoring:
 - Old inhalers and injectors, and food, cost nothing when you use them.
 - Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
   precision and takedowns are what climb.
-- An enemy you wear down that then falls to something else (an ally, bleeding, a fire) pays no takedown
-  bonus. It happened once in the first log.
+- The letter can jump when an enemy you shot a moment ago falls to something else (an ally, a fire).
+  That is the new rule. If it takes longer than 10 seconds, it pays nothing.
 
 ## Tell me if
 - A scrappy fight lands far from B, or the top ranks feel out of reach or too easy.
@@ -93,8 +97,8 @@ The scoring:
   version of this mod there uses.
 - A full screenshot is the quickest way to report something about the look. The meter can now be drawn over
   it without starting the game.
-- The planned work is in Beads: `bd ready` shows what can start now. One question waits for you there:
-  whether an enemy you wore down should pay a takedown when something else finishes it.
+- The planned work is in Beads: `bd ready` shows what can start now. Nearly all of it waits for the
+  logged session above.
 - Balance changes can now be tried outside the game: `tools/balance-sim/` runs the mod's real scoring
   through a set of made-up fights and prints the rank each reaches.
 
@@ -106,6 +110,9 @@ The scoring:
   the log will show whether they arrive.
 
 ## Feedback log
+- 2026-12-21: The civilians, heals and repetition change is not tested yet; the logged session will
+  come when there is time. Decided: an enemy you damaged in the last 10 seconds pays the takedown
+  bonus when something else finishes it.
 - 2026-12-20: Decided: a shotgun blast on a civilian costs once; only healing items you use cost style;
   repeating one weapon pays less, in the gentler version (8 full hits, then 5% less each, 70% at worst).
   A bonus for switching was turned down as the same idea with a higher baseline.
