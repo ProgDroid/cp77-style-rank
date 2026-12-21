@@ -7,11 +7,14 @@ retuned for 2.x so that a scrappy fight should land around B. It is already in t
 temporary log of every hit.
 
 Two logged sessions both reached S. Headshots, the Relic's weak spots, kills, non-lethal knock-outs and
-the slow drop for repeating a weapon all work as planned. Automatic heals cost nothing, as planned, but
-**healing items cost nothing either**: the mod does not notice them yet.
+the slow drop for repeating a weapon all work as planned. Automatic heals cost nothing, as planned.
+Your own heals cost nothing either, which was a bug: Blood Pump takes over the heal button and works
+differently inside the game from an inhaler, and the mod only watched for inhalers.
 
-New, not played yet, already in the game folder: the game's own message on each rank up is gone, being
-hit costs more at the high ranks, and the log records each step of using a healing item.
+That is fixed and seen in game: healing costs a little style, and Sandevistan does not.
+
+New, not judged yet, already in the game folder: the game's own message on each rank up is gone, and
+being hit costs more at the high ranks.
 
 ## How to run
 - The mod: copy the repo into `<game>/bin/x64/plugins/cyber_engine_tweaks/mods`. It needs only Cyber
@@ -19,7 +22,7 @@ hit costs more at the high ranks, and the log records each step of using a heali
 - The checks are listed in `CLAUDE.md` under "Before pushing". They now include automated tests.
 
 ## How it behaves
-The letter fills as you deal damage in combat, and drops when you are hit, use a healing item, hit
+The letter fills as you deal damage in combat, and drops when you are hit, heal yourself, hit
 civilians or hurt yourself falling. Ranking up slams the next letter in. Landing a hit tears it briefly into red and cyan
 ghosts, and getting hit shakes it. It hides in menus and in the scanner; in the scanner it keeps
 draining. When you hide, the letter stays while enemies search for you, and goes once the fight is over.
@@ -35,7 +38,8 @@ The scoring:
   knock-outs always pay in full.
 - Hitting a civilian costs 15 at D, up to 22.5 at SSS, counted by time like your hits: one shotgun blast
   costs once.
-- Using a healing item costs a little. Heals that happen by themselves (cyberware, perks) cost nothing.
+- Healing yourself, with an inhaler, an injector or Blood Pump, costs a little. Heals that happen by
+  themselves (cyberware, perks) cost nothing.
 - Killing or knocking out an enemy pays 40 at D, down to 15 at SSS, once per enemy, however it happens.
   It also pays when something else finishes an enemy you damaged in the last 10 seconds.
 - Being hit costs 5 at D, up to 35 at SSS, at most once a second. Attacks you dodge, block or deflect
@@ -43,17 +47,13 @@ The scoring:
 - The meter drains 1 point a second at D, up to 12 at SSS.
 
 ## Try this
-1. Reload the mods from the Cyber Engine Tweaks window, outside a fight, or restart the game.
-2. Lose some health, use a healing item once, and tell me. It does not need a fight. That is all I need
-   to find out why the mod misses it.
-3. Have a fight and see whether the top ranks feel right when you get shot a lot. `hits.log` in the mod's
-   folder records it; it starts empty each time the mod loads, so copy it somewhere before reloading if
-   a fight was interesting.
-4. If it comes up: a grapple, or a shotgun blast that catches a civilian.
-5. If you come across a quest with a lot of text, look at where the letter goes.
+1. Have a longer fight and see whether the top ranks feel right when you get shot a lot. `hits.log` in the
+   mod's folder records it; it starts empty each time the mod loads, so copy it somewhere before
+   reloading if a fight was interesting.
+2. If it comes up: a grapple, or a shotgun blast that catches a civilian.
+3. If you come across a quest with a lot of text, look at where the letter goes.
 
 ## Things you might notice
-- Using a healing item does not lower the letter yet. That is the bug above.
 - The meter can change place when the quest text changes. That is on purpose.
 - Shooting a patrol cop costs style, like a civilian. You chose that. Cops who come after you do pay.
 - In a fast burst, some hits do not tear the letter. They still score. That is on purpose, or automatic
@@ -63,6 +63,7 @@ The scoring:
   game itself reports the fight as over then.
 - Ricochets earn nothing extra.
 - Grenades always pay in full: the game does not say which grenade a hit came from.
+- Healing costs style even when you are at full health.
 - Old inhalers and injectors, and food, cost nothing when you use them.
 - Firing faster than about one shot a second earns little more, even with headshots. That is on purpose:
   precision and takedowns are what climb.
@@ -70,6 +71,7 @@ The scoring:
   That is the new rule. If it takes longer than 10 seconds, it pays nothing.
 
 ## Tell me if
+- Berserk or optical camo lowers the letter. Neither has been tried.
 - A scrappy fight lands far from B, or the top ranks feel out of reach or too easy.
 - Headshots, kills or knock-outs do not seem to pay.
 - The letter hangs around after a fight, or vanishes as soon as you hide. If it vanishes, look for a line
@@ -102,10 +104,14 @@ The scoring:
 - Not checked on 2.x: ricochets, real bosses, and the higher ranks in a real fight.
 - The meter's place was only measured at 3440x1440.
 - The fading of old hits and all of the new scoring were only checked outside the game.
+- Inhalers and injectors have not been seen in the log, because your V heals with Blood Pump.
 - Grapples and blocked or deflected bullets come from reading the game's scripts and have not been seen in
   the log. Your V cannot block bullets with a blade, so that one may stay open.
 
 ## Feedback log
+- 2026-12-21: Healing with Blood Pump now lowers the letter, and Sandevistan does not. Confirmed in game.
+- 2026-12-21: Started a fight, took fall damage and healed: the mod missed it again, and the log showed why.
+  V has Blood Pump installed.
 - 2026-12-21: Played a fight with more weapons. S felt roughly earned, but the scoring may be a bit too
   generous. Used a healing item twice (the mod missed both). V cannot block bullets with a blade and gets
   shot in melee. Decided: no more message from the game on a rank up, the meter shows it well enough.
