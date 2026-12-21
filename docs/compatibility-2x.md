@@ -167,15 +167,22 @@ Run the probe; it prints each of these and collects the distinct values.
 ### Heals the player triggers, added 2026-12-20
 
 - [ ] `Observe('ItemActionsHelper', 'UseHealCharge;GameObjectItemID', ...)` fires when V uses a
-      healing item. CET observes a scripted static only by its full name; this one is worked out
-      from CET's own examples, not looked up in NativeDB. If `hits.log` shows `health` lines and no
-      `heal` line after using an item, the name is wrong, and until it is fixed heals cost nothing.
-- [ ] `UseConsumableEffector.ActionOn` / `RepeatedAction` (`autoheal` in the log): which automatic
-      heals go through it. Logged only.
+      healing item. **It does not**, and until that is fixed heals cost nothing. On 2026-12-21 the owner
+      used an item twice (rises of +20.2 and +30.8 with no `autoheal`) and there was no `heal` line.
+      The name is not the reason: the installed 2.51 `final.redscripts` has exactly this full name,
+      its only caller is `ConsumableUseEvents.OnUpdate`, and CET 1.39.2 writes `Function ... does not
+      exist` to `scripting.log` for a name it cannot find, which it did not. The log now marks each
+      step (`healstart`, `healuse`, `itemaction`, `healcharge`) to show where it goes quiet.
+- [x] `UseConsumableEffector.ActionOn` / `RepeatedAction` (`autoheal` in the log) reach CET. Seen
+      2026-12-21: six, each with a `health` line in the same frame (+32.9 five times, +41.0 once),
+      and none cost style. Five came in the frame V was hit and one in the frame of a takedown, so
+      they were automatic. Which cyberware or perk it was is not in the log.
 
 ### Repetition, added 2026-12-20
 
-- [ ] `attackData:GetWeapon()` and `weapon:GetItemID()` with `ItemID.GetTDBID`: the log's `weapon=`
+- [x] Seen 2026-12-21: every hit with a weapon read `item:`, three weapons told apart, two of them the same
+      after switching away and back (the third was used once), and the pay fell and started again as designed.
+      `attackData:GetWeapon()` and `weapon:GetItemID()` with `ItemID.GetTDBID`: the log's `weapon=`
       field should read `item:<hash>:<length>`, the same for every hit with one gun, also after
       holstering it and drawing it again. `entity:` means the item could not be read, `?` that the
       weapon could not be read at all (repetition is then off); no field means no weapon (grenades
@@ -291,17 +298,17 @@ set its flags, not in `OnHit`. The bonuses for surprise, bosses and downed enemi
 before the game's own function runs, because that function turns a neutral target hostile. The
 rules and amounts are in `docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md`.
 
-Read from the scripts only, not yet seen in CET: `BreachHit`, `WeakspotHit`, `WasBlocked()`,
-`WasDeflectedAny()`, `ScriptedPuppet.RewardKiller`, `ScriptedWeakspotObject.DamagePipelineFinalized`
-and `NPCPuppet.OnIncapacitated`. `hit_log.lua` writes every one of them to `hits.log` for the first
-session.
+Seen in the log on 2026-12-20 and 2026-12-21: `BreachHit`, `WeakspotHit`,
+`ScriptedPuppet.RewardKiller` and `NPCPuppet.OnIncapacitated`. Not yet seen: `WasBlocked()` or
+`WasDeflectedAny()` answering true, and `ScriptedWeakspotObject.DamagePipelineFinalized`.
 
 Known doubts:
 
 - `TankTurret` weak spots are not counted: the class has no function of its own to observe.
 - A highlighted spot stopped by armour loses `BreachHit` but keeps `WeakspotHit`, so it may still
   count as precise.
-- Whether a non-lethal knock-out reaches either the killing blow flag or `RewardKiller`. Since
+- Non-lethal knock-outs reach `RewardKiller` (`nonlethal=true`, nine on 2026-12-21, all paid; eight of
+  them also had the killing blow flag). Grapples are not seen yet. Since
   2026-12-21 `OnIncapacitated` pays too, if V damaged the enemy in the last 10 seconds. The log's
   `down` lines with `paid=false` show any that still pay nothing.
 

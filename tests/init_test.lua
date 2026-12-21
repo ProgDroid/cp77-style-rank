@@ -156,7 +156,7 @@ function tests.rank_up_slams()
     land(game, entity(GANGER), attack(HERO, GUN))
     assert(game.mod.styleRank.rank == 1 and game.mod.meter.slam == 1)
     near(game.mod.styleRankPercentage, 31)
-    assert(game.messages[1] == "Competent", "the game's own message is gone")
+    assert(#game.messages == 0, "a rank up also shows a message of the game's own")
 end
 
 function tests.no_slam_at_the_top()
@@ -256,7 +256,7 @@ local function crowd()
 end
 
 function tests.amounts_at_both_ends()
-    for _, case in ipairs({ { 0, 36, 5, 0.1 }, { 6, 10, 25, 1.2 } }) do
+    for _, case in ipairs({ { 0, 36, 5, 0.1 }, { 6, 10, 35, 1.2 } }) do
         local rank, dealt, taken, drained = unpack(case)
         local game = fight(rank)
         land(game, entity(GANGER), attack(HERO, GUN))
@@ -949,6 +949,21 @@ function tests.heals_are_logged()
     local health = logged(game, "health")
     assert(#health == 1, #health .. " health lines")
     has(health[1], "healthDifference=30")
+end
+
+-- Each step the game takes between the heal button and the health going up.
+function tests.the_steps_of_a_heal_are_logged_and_cost_nothing()
+    local game = frozen(0, 50)
+    game.after.ConsumableStartupEvents.OnEnter({})
+    game.after.ConsumableUseEvents.OnEnter({ activeConsumable = { hash = 5, length = 1 } })
+    game.after.ItemActionsHelper["ProcessItemAction;GameInstanceGameObjectgameItemDataTweakDBIDBool"]()
+    game.after.UseHealChargeAction.CompleteAction({})
+    near(game.mod.styleRankPercentage, 50)
+    wait(game, 1.1)
+    for _, step in ipairs({ "healstart", "healuse", "itemaction", "healcharge" }) do
+        assert(#logged(game, step) == 1, step)
+    end
+    has(logged(game, "healuse")[1], "item=5")
 end
 
 function tests.an_unpaid_knock_out_is_visible()

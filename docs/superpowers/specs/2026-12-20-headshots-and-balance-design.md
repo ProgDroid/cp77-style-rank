@@ -55,6 +55,21 @@ Amounts run in a straight line from D to SSS.
   civilians. Falls, heals and self-damage keep their share of the "being hit" amount, so they get
   cheaper at low ranks.
 
+**Changed on 2026-12-21:** being hit costs up to 35 at SSS instead of 25. In the second logged session V
+took 71 damaging hits in 58 seconds, died, and still peaked at S 86%. The owner found S roughly earned but
+the scoring a bit generous. Replaying that fight (`tools/balance-sim/replay.py`):
+
+| Change | That fight peaks at | The 34-second traced fight | A headshot every 2 s |
+|---|---|---|---|
+| None | S 86% | B 22% | SS 24% |
+| Being hit 5 to 35 (chosen) | S 59% | B 15% | SS 8% |
+| Being hit 5 to 45 | S 50% | B 10% | S 73% |
+| Drain 1 to 16 | S 62% | B 13% | S 68% |
+| Hits and takedowns pay 10% less | S 57% | B 5% | S 95% |
+
+It is the only one of these that leaves a fight without being hit alone. Heals, falls and self-damage are
+shares of the same amount, so they cost more at high ranks too.
+
 ## What it should do
 
 Simulated. "Your fight" is the 34-second traced one: 8 hits landed, 17 taken, of which 12 cost health.

@@ -13,7 +13,7 @@ local styleRankMax = 6
 -- docs/superpowers/specs/2026-12-20-headshots-and-balance-design.md
 local hitPay = { 36, 10 }
 local takedownPay = { 40, 15 }
-local hurtCost = { 5, 25 }
+local hurtCost = { 5, 35 }
 local civilianCost = { 15, 22.5 }
 local drainPerSecond = { 1, 12 }
 
@@ -277,6 +277,19 @@ function StylishCombat.new()
         Observe('UseConsumableEffector', 'ActionOn', automaticHeal)
         Observe('UseConsumableEffector', 'RepeatedAction', automaticHeal)
 
+        -- Logged only. On 2026-12-21 two heals by item reached no hook above, so these mark
+        -- each step the game takes from the heal button on, to show where it goes quiet.
+        local function healStep(class, name, step)
+            ObserveAfter(class, name, function(self)
+                local ok, item = pcall(function() return ItemID.GetTDBID(self.activeConsumable).hash end)
+                HitLog.add(step, Game.GetPlayer(), { item = ok and item or nil })
+            end)
+        end
+        healStep('ConsumableStartupEvents', 'OnEnter', "healstart")
+        healStep('ConsumableUseEvents', 'OnEnter', "healuse")
+        healStep('ItemActionsHelper', 'ProcessItemAction;GameInstanceGameObjectgameItemDataTweakDBIDBool', "itemaction")
+        healStep('UseHealChargeAction', 'CompleteAction', "healcharge")
+
         -- A rise in health costs nothing by itself: it cannot tell who healed. Logged only.
         Observe('PlayerPuppet', 'OnHealthUpdateEvent', function(self, event)
             if self == nil or
@@ -369,7 +382,6 @@ function StylishCombat:increaseStyle(amount)
         if self:nextRank() then
             self.styleRankPercentage = self.styleRankPercentage - 100
             self.meter:rankUp()
-            GameHUD.ShowMessage(self.styleRank.title)
         else
             self.styleRankPercentage = 100
         end

@@ -37,7 +37,8 @@ big, dramatic rank and a Cyberpunk 2077 feel.
 ## Not changing
 
 Scoring, drain, when the meter shows and hides, the titles, and the game's own messages, including the
-one that shows the title on a rank up.
+one that shows the title on a rank up. (That one was removed on 2026-12-21: the owner found the meter
+visible enough without it.)
 
 ## Approaches
 
